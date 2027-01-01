@@ -1,4 +1,5 @@
 // Draws map.svg, Europe in pixels, and prints where the twinkling places are (CITIES in site.js).
+// map.svg was corrected by hand once: the lake cut off by the right edge (V95H238V96H239V101H240V140 became V140).
 // Run from the repo root, after: npm install --no-save d3-geo topojson-client world-atlas
 // Country shapes: Natural Earth (public domain).
 import fs from 'node:fs';
@@ -61,5 +62,5 @@ for (const [k] of next) while (next.get(k).length){
   d += 'z';
 }
 fs.writeFileSync('map.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges"><path fill="#003399" d="${d}"/></svg>\n`);
-const places = { Utrecht:[5.12,52.09], Brno:[16.61,49.2], Konstanz:[9.18,47.66], Dublin:[-6.26,53.35], Berlin:[13.4,52.52], Basel:[7.59,47.56], 'The Hague':[4.3,52.08], Zurich:[8.54,47.37], Venice:[12.33,45.44], Florence:[11.26,43.77], Brussels:[4.35,50.85] };
+const places = { Utrecht:[5.12,52.09], Brno:[16.61,49.2], Konstanz:[9.18,47.66], Dublin:[-6.26,53.35], Berlin:[13.4,52.52], Basel:[7.59,47.56], 'The Hague':[4.3,52.08], Zurich:[8.54,47.37], Venice:[12.33,45.44], Florence:[11.26,43.77], Munich:[11.58,48.14], Brussels:[4.35,50.85] };
 console.log(JSON.stringify(Object.values(places).map(p => proj(p).map(Math.floor))), Object.keys(places).join(', '));
