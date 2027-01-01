@@ -7,48 +7,20 @@
   <meta name="referrer" content="no-referrer">
   <!-- connect-src and form-action 'none': the browser refuses to send texts or photos anywhere -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-  <title>European Governews: layout</title>
+  <title>European Governews: contribute</title>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="layout.css">
 </head>
-<body>
+<body data-view="contribute">
   <header class="top">
     <a class="brand" href="../">European Governews</a>
-    <nav>
-      <a href="#contribute" data-view="contribute">My contribution</a>
-      <a href="#editor" data-view="editor">Editors</a>
-    </nav>
   </header>
   <noscript><p class="note">This page needs JavaScript.</p></noscript>
 
   <main>
     <div class="panel">
-      <section id="viewEditor" hidden>
-        <h1>Put the issue together</h1>
-        <label>Issue <input id="issueNo" maxlength="40" placeholder="1/27"></label>
-        <label>Date <input id="issueDate" maxlength="80" placeholder="19 March 2027"></label>
-
-        <h2>Cover and back page</h2>
-        <div id="specials"></div>
-        <label>Imprint on the back page <textarea id="issueImprint" rows="3" maxlength="2000" placeholder="Editors, contact"></textarea></label>
-
-        <h2>Contributions</h2>
-        <label class="drop" id="dropFiles">Add contribution files
-          <input type="file" id="importFiles" accept=".json,.txt,application/json,text/plain" multiple>
-        </label>
-        <ol id="parts" class="parts"></ol>
-
-        <div class="row">
-          <button type="button" class="main" id="issuePdf">Save issue as PDF</button>
-          <button type="button" id="issueSave">Save working file</button>
-          <label class="btn">Open working file <input type="file" id="issueOpen" accept=".json,.txt,application/json,text/plain"></label>
-          <button type="button" id="issueClear">Start over</button>
-        </div>
-        <p class="hint">The working file holds the whole issue, so another editor can carry on with it.</p>
-      </section>
-
       <section id="form">
-        <div class="formhead"><h1 id="formTitle">Make your pages</h1><button type="button" id="formDone" hidden>Close</button></div>
+        <div class="formhead"><h1 id="formTitle">Make your pages</h1></div>
         <label>Section
           <select id="fSection"><option>State of the Union</option><option>Acquis Communautaire</option></select>
         </label>

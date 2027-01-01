@@ -1,6 +1,8 @@
 'use strict';
-// Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in index.html.
+// Used by index.html (contributors) and editors.html (editors; not linked from anywhere).
+// Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in both pages.
 const $ = id => document.getElementById(id);
+const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   // each page has only some of the controls
 const MAX_SIDE = 1800, QUALITY = .82, MAIL_LIMIT = 18e6;
 
 function h(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
@@ -12,7 +14,8 @@ const SECTIONS = ['State of the Union', 'Acquis Communautaire'];
 const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', text:'', columns:3, perPage:4, photos:[] });
 const newIssue = () => ({ no:'', date:'', imprint:'', coverPhoto:null, backPhoto:null, editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
 let draft = newPart(), issue = newIssue();
-let view = 'contribute', editing = null;              // editing: the part open in the editor view
+const view = document.body.dataset.view;              // 'contribute' or 'editor'
+let editing = null;                                   // the part open on the editor page
 const current = () => view === 'contribute' ? draft : editing;
 
 const toBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
@@ -217,6 +220,7 @@ function fitPreview(){ const w = $('preview').clientWidth - 44; document.documen
 let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { render(); keep(); showSize(); }, view === 'editor' ? 500 : 250); };
 const now = () => { clearTimeout(timer); render(); };
 function showSize(){
+  if (view === 'editor') return;
   const b = draft.photos.reduce((a, f) => a + f.blob.size * 4 / 3, draft.text.length);
   $('size').textContent = b > MAIL_LIMIT ? `It is now about ${Math.round(b / 1e6)} MB, which may be too large for email. Remove some photos or split it into two files.` : b > 1e5 ? `It is now about ${(b / 1e6).toFixed(1)} MB.` : '';
 }
@@ -228,7 +232,7 @@ for (const [id, key] of Object.entries(FIELDS)) $(id).addEventListener('input', 
   p[key] = key === 'columns' || key === 'perPage' ? +$(id).value : $(id).value;
   if (view === 'editor') listParts(); later();
 });
-$('fText').addEventListener('change', () => listPhotos());
+on('fText', 'change', () => listPhotos());
 function button(text, label, fn, off){ const b = h('button', '', text); b.type = 'button'; b.disabled = !!off; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; }
 const move = (a, i, d) => { const [x] = a.splice(i, 1); a.splice(i + d, 0, x); };
 function listPhotos(){
@@ -257,19 +261,15 @@ function listParts(){
 }
 function edit(p){ editing = p; $('formTitle').textContent = p === issue.editorial ? 'Edit the editorial' : 'Edit this contribution'; fill(); listParts(); if (p) $('form').scrollIntoView({ block:'start' }); }
 function show(){
-  clearTimeout(timer); view = location.hash === '#editor' ? 'editor' : 'contribute'; editing = null; say('');
-  const ed = view === 'editor';
-  $('viewEditor').hidden = !ed; $('viewContribute').hidden = ed; $('formDone').hidden = !ed;
-  document.querySelectorAll('[data-view]').forEach(a => a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('formTitle').textContent = 'Make your pages';
-  if (ed){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; listSpecials(); listParts(); }
+  clearTimeout(timer); editing = null; say('');
+  if (view === 'editor'){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; listSpecials(); listParts(); }
   fill(); render(); showSize();
 }
-$('formDone').addEventListener('click', () => edit(null));
-$('issueNo').addEventListener('input', () => { issue.no = $('issueNo').value; later(); });
-$('issueDate').addEventListener('input', () => { issue.date = $('issueDate').value; later(); });
+on('formDone', 'click', () => edit(null));
+on('issueNo', 'input', () => { issue.no = $('issueNo').value; later(); });
+on('issueDate', 'input', () => { issue.date = $('issueDate').value; later(); });
 
-$('issueImprint').addEventListener('input', () => { issue.imprint = $('issueImprint').value; later(); });
+on('issueImprint', 'input', () => { issue.imprint = $('issueImprint').value; later(); });
 function listSpecials(){
   $('specials').replaceChildren(...[['coverPhoto', 'Cover photo'], ['backPhoto', 'Back page photo']].map(([key, name]) => {
     const f = issue[key], input = h('input'); input.type = 'file'; input.accept = 'image/*';
@@ -285,6 +285,7 @@ function listSpecials(){
 
 // ---------------------------------------------------------------- files
 function picker(input, drop, fn){
+  if (!input) return;
   input.addEventListener('change', async () => { const files = [...input.files]; input.value = ''; if (files.length) await fn(files); });
   if (!drop) return;
   for (const t of ['dragenter', 'dragover']) drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); });
@@ -311,7 +312,7 @@ const draftName = () => `EGN_${safeName(draft.author)}_${safeName(draft.title)}`
 const packDraft = async () => ({ format:'egn-contribution', version:1, ...await packPart(draft) });
 // Phones can hand a file to the mail app. Elsewhere a website cannot attach files, so save it and open an email.
 const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
-$('send').addEventListener('click', async () => {
+on('send', 'click', async () => {
   if (!complete()) return;
   const subject = `European Governews: ${draft.title} (${draft.author})`, data = JSON.stringify(await packDraft());
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare){
@@ -327,7 +328,7 @@ $('send').addEventListener('click', async () => {
   const a = h('a'); a.href = `mailto:${ADDRESS}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`Please attach the file ${draftName()}.json from your downloads.`)}`; a.click();
   say(`The file is in your downloads. Attach it to the email that just opened. If none opened, write to ${ADDRESS}.`);
 });
-$('save').addEventListener('click', async () => {
+on('save', 'click', async () => {
   if (!complete()) return;
   download(await packDraft(), draftName() + '.json');
   say('Saved to your downloads. Now attach the file to an email to the editors.');
@@ -336,13 +337,13 @@ picker($('open'), null, async ([f]) => {
   if (hasContent(draft) && !confirm('Replace your current draft with this file?')) return;
   try { draft = await unpackPart(await readJson(f, 'egn-contribution')); fill(); later(); say('Opened.'); } catch { say('That is not a readable contribution file.', true); }
 });
-$('clear').addEventListener('click', async () => { if (!confirm('Delete your draft from this browser?')) return; clearTimeout(timer); draft = newPart(); await store('readwrite', s => s.delete('draft')); fill(); now(); showSize(); say('Draft deleted.'); });
+on('clear', 'click', async () => { if (!confirm('Delete your draft from this browser?')) return; clearTimeout(timer); draft = newPart(); await store('readwrite', s => s.delete('draft')); fill(); now(); showSize(); say('Draft deleted.'); });
 picker($('importFiles'), $('dropFiles'), async files => {
   const bad = []; let n = 0; say('Reading files…');
   for (const f of files) try { issue.parts.push(await unpackPart(await readJson(f, 'egn-contribution'))); n++; } catch { bad.push(f.name); }
   listParts(); later(); say(`${n} added.` + (bad.length ? ` Not readable: ${bad.join(', ')}` : ''), bad.length);
 });
-$('issueSave').addEventListener('click', async () => {
+on('issueSave', 'click', async () => {
   const parts = []; for (const p of issue.parts) parts.push(await packPart(p));
   download({ format:'egn-issue', version:1, no:issue.no, date:issue.date, imprint:issue.imprint, coverPhoto: await packPhoto(issue.coverPhoto), backPhoto: await packPhoto(issue.backPhoto), editorial: await packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
 });
@@ -353,14 +354,14 @@ picker($('issueOpen'), null, async ([f]) => {
     issue = { no:str(o.no, 40), date:str(o.date, 80), imprint:str(o.imprint, 2000), coverPhoto: o.coverPhoto ? await unpackPhoto(o.coverPhoto) : null, backPhoto: o.backPhoto ? await unpackPhoto(o.backPhoto) : null, editorial: await unpackPart(o.editorial), parts }; show(); later(); say('Opened.');
   } catch { say('That is not a readable working file.', true); }
 });
-$('issueClear').addEventListener('click', async () => { if (!confirm('Delete this issue from this browser? Contribution files you saved are not affected.')) return; clearTimeout(timer); issue = newIssue(); await store('readwrite', s => s.delete('issue')); show(); });
-$('issuePdf').addEventListener('click', async () => {
+on('issueClear', 'click', async () => { if (!confirm('Delete this issue from this browser? Contribution files you saved are not affected.')) return; clearTimeout(timer); issue = newIssue(); await store('readwrite', s => s.delete('issue')); show(); });
+on('issuePdf', 'click', async () => {
   now(); await Promise.all([...$('preview').querySelectorAll('img')].map(i => i.decode().catch(() => {})));
   const t = document.title; document.title = 'European-Governews_' + (safeName(issue.no) || 'draft'); print(); document.title = t;
 });
 
 // invented example, pictures drawn on the spot
-$('example').addEventListener('click', () => {
+on('example', 'click', () => {
   if (hasContent(draft) && !confirm('Replace your current draft with the example?')) return;
   const pic = (w, hh, a, b) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, w, hh); g.fillStyle = b; g.beginPath(); g.moveTo(0, hh); g.lineTo(w * .35, hh * .35); g.lineTo(w * .6, hh * .7); g.lineTo(w * .8, hh * .5); g.lineTo(w, hh); g.fill(); g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(w * .75, hh * .22, Math.min(w, hh) * .09, 0, 7); g.fill(); return photo(toJpeg(c, .85), w, hh); };
   const s = 'This is an invented example. It shows how your text flows through the columns and on to the next page when there is more of it. ';
@@ -372,7 +373,6 @@ $('example').addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------- start
-addEventListener('hashchange', show);
 addEventListener('resize', fitPreview);
 document.fonts.addEventListener('loadingdone', () => later());       // page breaks depend on the real fonts
 const coverMap = new Image(); coverMap.src = '../europe-map.png';   // fetched now, so that the page works offline later
