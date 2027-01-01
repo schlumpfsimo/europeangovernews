@@ -95,7 +95,7 @@ figure img{ display:block; margin:0 auto; object-fit:cover; }
 figcaption{ padding-top:1mm; font-size:7.5pt; line-height:1.35; color:#333; overflow-wrap:anywhere; }
 .cols{ position:relative; } .wide{ position:absolute; }
 .col figure{ margin-left:auto; margin-right:auto; }
-.from{ margin-top:1mm; text-align:right; font:400 10pt "EGN Serif",Georgia,serif; }
+.from{ display:block; margin-top:.8mm; font:400 8.5pt "EGN Sans",sans-serif; }
 .before{ box-shadow:0 -1mm 0 var(--star); } .after{ box-shadow:0 1mm 0 var(--star); }
 .collage{ flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:4mm; overflow:hidden; }
 .crow{ display:flex; justify-content:center; gap:4mm; }

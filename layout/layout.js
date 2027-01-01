@@ -186,6 +186,17 @@ function fillColumns(items, { i, rest }, cols, taken){
   }
   return { i, rest };
 }
+// last page of a text: find the lowest height at which it still fits, so that the columns end level
+function balance(items, from, cols, taken, tops, H){
+  const fill = height => {
+    cols.forEach((c, k) => { c.replaceChildren(); c.full = false; c.style.alignSelf = 'flex-start'; c.style.height = Math.max(0, height - tops[k]) + 'px'; });
+    return fillColumns(items, from, cols, taken).i >= items.length && cols.every(c => c.scrollHeight <= c.clientHeight + 1);
+  };
+  let lo = 0, hi = Math.ceil(H);
+  if (!fill(hi)){ cols.forEach((c, k) => { c.replaceChildren(); c.full = !tops[k]; }); fillColumns(items, from, cols, taken); return; }
+  while (hi - lo > 2){ const m = (lo + hi) >> 1; if (fill(m)) hi = m; else lo = m; }
+  fill(hi);
+}
 function pour(items, columns, label, head, opening){
   const sheets = [], taken = new Set(), GAP = 6, colW = (182 - GAP * (columns - 1)) / columns; let at = { i:0, rest:null }, carry = [];
   do {
@@ -208,7 +219,10 @@ function pour(items, columns, label, head, opening){
       if (tops.length > 1 && room() < 0){ carry.unshift(tops.pop()); s.remove(); continue; }
       list.forEach((c, k) => { c.style.marginTop = used.top[k] + 'px'; c.style.marginBottom = used.bottom[k] + 'px'; c.full = !(first && (head || opening)) && !used.top[k] && !used.bottom[k]; });
       const end = fillColumns(items, at, list, taken);
-      if (!end.hit){ at = end; sheets.push(s); break; }
+      if (!end.hit){
+        if (columns > 1 && end.i >= items.length && !carry.length && !bottoms.length) balance(items, at, list, taken, used.top, H);
+        at = end; sheets.push(s); break;
+      }
       // room for this wide photo here? otherwise it opens the next page
       const side = end.top ? 'top' : 'bottom', alone = !tops.length && !bottoms.length && end.top; stand(end.hit, side);
       const left = room(); s.remove(); taken.add(end.hit);
@@ -265,9 +279,8 @@ function partSheets(p, opening){
 }
 function acquisSheets(parts){
   const items = parts.flatMap(p => p.acquis.filter(a => a.title.trim() || a.text.trim()).flatMap(a => [
-    a.title.trim() && { ref:a, make: () => h('h2', '', a.title.trim()) },
-    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) })),
-    p.author.trim() && { ref:a, make: () => h('div', 'from', p.author.trim()) }].filter(Boolean)));
+    { ref:a, make: () => h('h2', '', a.title.trim(), ...(p.author.trim() ? [h('span', 'from', p.author.trim())] : [])) },
+    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) }))])));
   return items.length ? pour(items, 3, SECTIONS[1]) : [];
 }
 function issueSheets(){ return [...partSheets(issue.editorial, cover), ...issue.parts.flatMap(p => partSheets(p)), ...acquisSheets(issue.parts), back()]; }
