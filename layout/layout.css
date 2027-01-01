@@ -5,9 +5,6 @@ body{ margin:0; color:var(--ink); background:#eef1f6; font:16px/1.45 "EGN Sans",
 .top{ display:flex; flex-wrap:wrap; gap:8px 28px; align-items:center; padding:12px 22px; background:var(--blue); }
 .top a{ color:#fff; text-decoration:none; }
 .brand{ font:400 24px "EGN Serif",Georgia,serif; }
-nav{ display:flex; gap:6px; }
-nav a{ padding:8px 12px; }
-nav a[aria-current]{ background:#fff; color:var(--blue); font-weight:700; }
 main{ display:grid; grid-template-columns:minmax(320px,460px) minmax(0,1fr); align-items:start; }
 .panel{ padding:22px; background:#fff; min-height:calc(100vh - 62px); }
 .preview{ padding:22px; position:sticky; top:0; height:100vh; overflow:auto; }
