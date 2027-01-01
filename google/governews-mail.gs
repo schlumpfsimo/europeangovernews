@@ -159,7 +159,7 @@ function compose_(l, issue, person) {
   // a link is an address, or "reply: some words", which opens an email to us with these words as subject
   var target = function (t) {
     var m = String(t || '').trim().match(/^reply:\s*(.+)$/i);
-    return m ? 'mailto:' + ACCOUNT + '?subject=' + encodeURIComponent('European Governews: ' + m[1]) : /^(https?:\/\/|mailto:)\S+$/.test(String(t || '').trim()) ? t.trim() : '';
+    return m ? 'mailto:' + ACCOUNT + '?subject=' + encodeURIComponent(m[1]) + '&body=' + encodeURIComponent(m[1] + '.') : /^(https?:\/\/|mailto:)\S+$/.test(String(t || '').trim()) ? t.trim() : '';
   };
   var main = f.Button && target(f.Link), buttons = 0;
   var button = function (words, url) {                  // the first is filled, further ones have a frame

@@ -70,4 +70,6 @@ for (const li of document.querySelectorAll('.deadlines li')){
   left.textContent = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `${left.textContent.split(' ')[0]}, in ${days} days`;
 }
 
-document.getElementById('mail').href = 'mailto:' + ['everythingnothingistitute', 'gmail.com'].join('@');
+const mail = 'mailto:' + ['everythingnothingistitute', 'gmail.com'].join('@'), yes = 'I want to continue European Governews';
+document.getElementById('mail').href = mail;
+document.getElementById('goOn').href = `${mail}?subject=${encodeURIComponent(yes)}&body=${encodeURIComponent(yes + '.')}`;

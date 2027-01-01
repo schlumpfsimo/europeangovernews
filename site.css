@@ -43,6 +43,10 @@ h1,h2,.name,time,.mail,.submit text{ font-family:"EGN Big",Arial,sans-serif; fon
 .submit:hover{ background:var(--star); } .submit:hover text{ fill:var(--blue); } .submit:hover polygon{ fill:#fff; }
 .submit:focus-visible{ outline:8px solid var(--star); outline-offset:-8px; }
 
+.continue{ padding:max(44px,6vw) var(--pad); background:var(--blue); color:#fff; } .continue p{ max-width:34em; margin:0; font-size:clamp(18px,1.6vw,24px); line-height:1.4; } .continue .how{ font-size:17px; } .how a{ color:inherit; }
+#goOn{ display:block; margin:max(22px,2.6vw) 0 max(16px,1.6vw); padding:.3em .4em .38em; background:var(--star); color:var(--blue); font:900 clamp(38px,7.2vw,136px)/.95 "EGN Big",Arial,sans-serif; letter-spacing:-.045em; text-decoration:none; text-wrap:balance; } #goOn:hover{ background:#fff; }
+.continue :focus-visible{ outline:4px solid #fff; outline-offset:4px; }
+
 .contact{ padding:max(44px,7vw) var(--pad) 40px; background:var(--star); }
 .mail{ display:block; margin:max(20px,3vw) 0 max(40px,7vw); font-size:clamp(20px,5.35vw,110px); line-height:1.02; text-decoration:none; } .mail span{ display:block; }
 .mail:hover{ color:#fff; } .contact p{ margin:0; max-width:38em; }
