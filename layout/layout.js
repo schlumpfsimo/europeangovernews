@@ -3,7 +3,7 @@
 // Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in both pages.
 const $ = id => document.getElementById(id);
 const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   // each page has only some of the controls
-const MAX_SIDE = 1800, QUALITY = .82, MAIL_LIMIT = 18e6;
+const MAX_SIDE = 1800, PRINT_SIDE = 3508,  QUALITY = .82, MAIL_LIMIT = 18e6;
 
 function h(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 let sayTimer;
@@ -14,9 +14,13 @@ function say(text, bad){ clearTimeout(sayTimer); $('status').textContent = text;
 // block:  { t:'p' | 'h', text }  or  { t:'img', f: photo, size: columns it spans }
 // photos: the ones not placed in the text; they go on collage pages
 // acquis: short things to share, collected from everyone on common pages
-const SECTIONS = ['State of the Union', 'Acquis Communautaire'];
-const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', blocks:[], columns:3, perPage:4, photos:[], acquis:[] });
-const newIssue = () => ({ no:'', date:'', imprint:'', coverPhoto:null, backPhoto:null, editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
+const SECTIONS = ['State of the Union', 'Recipe', 'Film', 'Travel', 'Book', 'Music'];   // all but the first are extras: blue pages
+const COMMON = 'Common Market';                        // the shared page with one-liners
+const isExtra = p => p.section !== SECTIONS[0];
+const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', titleSize:100, titleSpace:0, side:'', blocks:[], columns:2, perPage:4, photos:[], acquis:[] });
+const SPECIALS = { coverPhoto:'Cover photo', pagePhoto:'Full-page photo', grolschPhoto:'Grolsch of the month', musicPhoto:'United in Music', statPhoto:'quarterly', backPhoto:'ADVERTISMENT' };
+const eachSpecial = (o, fn) => Object.fromEntries(Object.keys(SPECIALS).map(k => [k, o[k] ? fn(o[k]) : null]));
+const newIssue = () => ({ no:'', date:'', imprint:'', birthdays:'', ...eachSpecial({}), editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
 let draft = newPart(), issue = newIssue();
 const view = document.body.dataset.view;              // 'contribute' or 'editor'
 let editing = null;                                   // the part open on the editor page
@@ -28,7 +32,7 @@ function packPart(p){
   const photos = [], blocks = [];
   for (const f of p.photos) photos.push(packPhoto(f));
   for (const b of p.blocks) blocks.push(b.t === 'img' ? { t:'img', size:b.size, photo: packPhoto(b.f) } : { t:b.t, text:b.text });
-  return { section:p.section, title:p.title, subtitle:p.subtitle, author:p.author, columns:p.columns, perPage:p.perPage, blocks, photos, acquis: p.acquis.filter(a => a.title.trim() || a.text.trim()) };
+  return { section:p.section, title:p.title, subtitle:p.subtitle, author:p.author, titleSize:p.titleSize, titleSpace:p.titleSpace, side:p.side, columns:p.columns, perPage:p.perPage, blocks, photos, acquis: p.acquis.filter(a => a.title.trim() || a.text.trim()) };
 }
 // files come from other people: accept only what we know, as plain text and JPEG data
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -36,7 +40,7 @@ const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
 async function unpackPart(o){
   if (!o || typeof o !== 'object') throw new Error('not a contribution');
   const list = v => Array.isArray(v) ? v.slice(0, 5000) : [];
-  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), columns:int(o.columns, 1, 3, 3), perPage:int(o.perPage, 1, 9, 4) };
+  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), titleSize:int(o.titleSize, 40, 200, 100), titleSpace:int(o.titleSpace, -10, 20, 0), side:str(o.side, 5000), columns:int(o.columns, 1, 3, 2), perPage:int(o.perPage, 1, 9, 4) };
   for (const a of list(o.acquis)) if (a) p.acquis.push({ title:str(a.title, 300), text:str(a.text, 1e5) });
   if (!Array.isArray(o.blocks)){                       // first version of the format
     const old = []; for (const f of list(o.photos)) old.push({ ...await unpackPhoto(f), place:f.place, after:int(f.after, 0, 99999, 0) });
@@ -76,9 +80,9 @@ function toJpeg(canvas, quality){
 }
 
 // redrawing a photo keeps only its pixels: place, time and camera details are gone
-async function readPhoto(file){
+async function readPhoto(file, side = MAX_SIDE){
   const bmp = await createImageBitmap(file, { imageOrientation:'from-image' });
-  const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
@@ -98,7 +102,7 @@ async function freshen(p){ for (const f of [...p.photos, ...(p.blocks || []).map
 const bare = p => ({ ...p, photos: p.photos.map(noUrl), blocks: p.blocks.map(b => b.t === 'img' ? { ...b, f: noUrl(b.f) } : b) });
 const keep = () => view === 'contribute'
   ? store('readwrite', s => s.put(bare(draft), 'draft'))
-  : store('readwrite', s => s.put({ ...issue, coverPhoto: noUrl(issue.coverPhoto), backPhoto: noUrl(issue.backPhoto), editorial: bare(issue.editorial), parts: issue.parts.map(bare) }, 'issue'));
+  : store('readwrite', s => s.put({ ...issue, ...eachSpecial(issue, noUrl), editorial: bare(issue.editorial), parts: issue.parts.map(bare) }, 'issue'));
 const wake = p => p.blocks ? { ...newPart(), ...p, photos: p.photos.map(withUrl), blocks: p.blocks.map(b => b.t === 'img' ? { ...b, f: withUrl(b.f) } : b) }
   : fromOld({ ...newPart(), ...p, photos: p.photos.map(withUrl) });
 
@@ -120,32 +124,81 @@ function svg(cls, box, shapes){
   for (const [points, x, y] of shapes){ const p = document.createElementNS(NS, 'polygon'); p.setAttribute('points', points); p.setAttribute('transform', `translate(${x} ${y})`); p.setAttribute('fill', '#ffcc00'); e.append(p); }
   return e;
 }
-const circle = () => svg('stars', '-100 -100 200 200', Array.from({ length:12 }, (_, i) => ['0,-16 4.6,-4.9 16,-4.9 6.6,1.7 10.1,14.1 0,7.4 -10.1,14.1 -6.6,1.7 -16,-4.9 -4.6,-4.9', 78 * Math.sin(i * Math.PI / 6), -78 * Math.cos(i * Math.PI / 6)]));
+const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
+const MOTTO = 'in distantia concordia';
 const inIssue = t => view === 'editor' ? t : '';
-const meta = () => h('div', 'meta', h('span', '', 'Issue ' + inIssue(issue.no)), svg('', '-10 -10 20 20', [['0,-10 3,-3 10,0 3,3 0,10 -3,3 -10,0 -3,-3', 0, 0]]), h('span', '', inIssue(issue.date)));
-const foot = () => h('div', 'foot', h('span', '', 'European Governews'), h('span', 'no'));
+// the twelve stars from the logo, for the header; the same drawing as brand/egn-stars-blue.svg
+const STARS = 'M554.8 48 557 68 583.2 63.7 557 84.2 554.7 106.2 536.3 98.9 508.7 116.9 523.5 91.9 508.7 80.9 536.3 72.8ZM113.4 149.8 115.6 169.7 141.8 165.5 115.6 185.9 113.3 208 94.9 200.7 67.3 218.6 82.1 193.6 67.4 182.6 94.9 174.5ZM460.8 36 462.7 53.2 485.3 49.5 462.7 67.1 460.7 86.1 444.9 79.9 421.1 95.3 433.8 73.8 421.2 64.3 444.9 57.3ZM187.3 99.1 189.2 116.2 211.7 112.6 189.2 130.2 187.2 149.2 171.3 142.9 147.6 158.3 160.3 136.8 147.7 127.4 171.4 120.4ZM366.1 45 367.9 61.1 389 57.6 367.8 74.2 366 92 351.1 86.1 328.8 100.6 340.8 80.4 328.9 71.5 351.1 64.9ZM274.3 66.1 276.1 82.2 297.3 78.8 276.1 95.3 274.3 113.1 259.4 107.2 237.1 121.7 249.1 101.6 237.1 92.7 259.4 86.1ZM575.9 113.8 578.7 139.5 612.5 134 578.7 160.4 575.7 188.9 551.9 179.5 539.8 187.3 542.6 186.9 505.1 216.2 501.8 247.7 475.5 237.3 436 262.9 457.2 227.2 452.8 223.9 418.2 251 414.8 283.8 387.4 272.9 346.5 299.5 368.5 262.5 353.3 251.2 326.5 272.2 323 304.9 295.7 294.1 254.8 320.6 276.8 283.6 254.9 267.3 295.8 255.3 323.2 218.6 326.5 248.2 356.4 243.3 387.5 234.1 414.9 197.5 418.2 227 450 221.8 436.1 211.5 475.6 199.8 502 164.5 505.2 193 523.8 190 535.5 170.4 516.4 156.2 552 145.7ZM228.5 227.6 231.6 256.1 269 250 231.6 279.2 228.3 310.8 202 300.3 162.5 325.9 183.7 290.3 162.6 274.5 202 262.9ZM134.5 215.6 137.3 241.3 171.1 235.8 137.3 262.2 134.3 290.6 110.6 281.2 75 304.4 94.1 272.1 75 257.9 110.6 247.4Z';
+function logo(){
+  const e = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); e.setAttribute('viewBox', '67.3 36.0 545.2 289.9'); e.setAttribute('class', 'logo'); e.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', STARS); e.append(p); return e;
+}
+const art = (name, cls, alt) => { const i = h('img', cls); i.src = `../brand/${name}.svg`; i.alt = alt; return i; };
+for (const n of ['egn-cover', 'egn-logo', 'egn-logo-on-blue']) new Image().src = `../brand/${n}.svg`;      // fetched now, for working offline
+const meta = (label = '') => h('div', 'meta', h('span', 'sec', label), logo(), h('span', '', inIssue([issue.no && 'Issue ' + issue.no, issue.date].filter(Boolean).join(', '))));
+const foot = () => h('div', 'foot', h('span', '', 'European Governews', h('i', '', MOTTO)), h('span', 'no'), h('span', 'next'));
 function preamble(){
   return h('div', 'pre', ...[['RESOLVED', ' to uphold the bonds of friendship that overcome all frontiers,'], ['DETERMINED', ' to preserve the ties forged through tears, laughter, and Grolsch,'], ['IN VIEW', ' of further steps to be taken in order to advance Friendship integration,'], ['HAVE DECIDED', ' to establish European Governews and to this end are publishing a common paper.']].map(([a, b]) => h('p', '', h('strong', '', a), b)));
 }
-// label = name of the section in the blue band
+const produced = () => h('p', '', h('strong', '', 'European Governews'), ' is produced and distributed by the ', h('strong', '', 'Everything and Nothing Istitute Publishing Division'));
+// label = section name; extras and the shared page are blue
 function sheet(label){
-  const body = h('div', 'body'), s = h('div', 'sheet', meta(), h('div', 'band', label), h('div', 'motto', 'in distantia concordia'), body, foot());
+  const body = h('div', 'body'), s = h('div', 'sheet' + (SECTIONS.indexOf(label) > 0 || label === COMMON ? ' blue' : ''), meta(label), body, foot());
   $('measure').append(s);
   return { s, body };
 }
-function lead(f){
-  const img = h('img'); if (f){ img.src = f.url; img.alt = f.caption; } else { img.src = '../europe-map.png'; img.alt = 'Map of Europe'; img.className = 'pixel'; }
-  const fig = h('figure', 'lead', img); if (f && f.caption) fig.append(h('figcaption', '', f.caption)); return fig;
+// ---- big titles
+// Optical alignment: a line is placed by the visible edge of its first letter, not by the letter's box. Round and
+// slanted letters then go a little past the edge, because they look inset otherwise. Values in parts of the type size.
+const OVERHANG = { ...Object.fromEntries([...'CGOQScdeoqgÇÖÓÔØœŒ'].map(c => [c, .014])), ...Object.fromEntries([...'TVWYvwyAXJ'].map(c => [c, .01])), ...Object.fromEntries([..."'\"«»„“”‘’"].map(c => [c, .05])) };
+const pen = document.createElement('canvas').getContext('2d');
+function edge(text){ pen.font = '900 200px "EGN Big"'; return pen.measureText(text[0]).actualBoundingBoxLeft / 200 - (OVERHANG[text[0]] || 0); }
+function wordWidths(words, space){                     // in parts of the type size
+  const box = h('div', 'sheet', ...words.map(w => h('span', 'word', w))); $('measure').append(box);
+  for (const e of box.children) e.style.letterSpacing = space + 'em';
+  const w = [...box.children].map(e => e.getBoundingClientRect().width / 200); box.remove(); return w;
 }
-function cover(){
-  const body = h('div', 'body', h('h1', 'mast', 'European Governews'), meta(), lead(issue.coverPhoto));
-  const s = h('div', 'sheet cover', preamble(), h('div', 'band', 'in distantia concordia'), circle(), body, foot());
-  $('measure').append(s); return { s, body };
+// The lines are broken evenly, and the size is the largest that fits. Line breaks typed in the title are kept.
+function big(text, { max = 66, size = 100, space = 0, width = 181, lines = 3 } = {}){
+  const track = -.045 + space / 200, GAP = .34 + track, full = width / 25.4 * 72, fixed = text.trim().split(/\s*\n\s*/), el = h('h1');
+  const rows = fixed.map(l => { const words = l.split(/\s+/); return { words, w: wordWidths(words, track) }; });
+  const len = (w, a, b) => w.slice(a, b).reduce((x, y) => x + y, 0) + GAP * (b - a - 1);
+  const wrap = ({ words, w }, pt) => {                  // fewest lines, then the most even ones
+    const room = full / pt, n = words.length, best = [{ k:0, bad:0 }];
+    for (let b = 1; b <= n; b++) for (let a = 0; a < b; a++){
+      const l = len(w, a, b); if (l > room || !best[a]) continue;
+      const k = best[a].k + 1, bad = best[a].bad + (room - l) ** 2; if (!best[b] || k < best[b].k || (k === best[b].k && bad < best[b].bad)) best[b] = { k, bad, a };
+    }
+    if (!best[n]) return null;
+    const out = []; for (let b = n; b; b = best[b].a) out.unshift(words.slice(best[b].a, b).join(' ')); return out;
+  };
+  const set = pt => { const all = rows.map(x => wrap(x, pt)); return all.every(Boolean) ? all.flat() : null; };
+  const allowed = Math.max(lines, fixed.length); let pt = max, got;
+  for (; pt > 16; pt--){ got = set(pt); if (got && got.length <= allowed) break; }
+  if (size !== 100){ let p = Math.round(pt * size / 100), g = set(p); while (!g && p > 10) g = set(--p); if (g){ pt = p; got = g; } }
+  el.style.fontSize = pt + 'pt'; el.style.letterSpacing = track + 'em';
+  el.append(...(got || fixed).map(l => { const e = h('span', 'line', l); e.style.marginLeft = (l ? edge(l) : 0) + 'em'; return e; }));
+  return el;
+}
+const oneLine = t => t.trim().replace(/\s+/g, ' ');
+function lead(f){ const img = h('img'); img.src = f.url; img.alt = f.caption; const fig = h('figure', 'lead', img); if (f.caption) fig.append(h('figcaption', '', f.caption)); return fig; }
+const masthead = (text, options) => { const e = big(text, options); e.classList.add('mast'); return e; };
+function cover(){                                      // with a cover photo the stars move to the corner
+  const f = issue.coverPhoto, tiny = h('div', 'tiny', h('p', '', inIssue(issue.no && 'Issue ' + issue.no)), h('p', '', issue.date), h('p', '', MOTTO));
+  const s = h('div', 'sheet cover' + (f ? ' photo' : ''), ...(f ? [logo(), masthead('European\nGovernews', { max:110 }), lead(f)] : [art('egn-cover', 'art', 'European Governews')]), tiny);
+  $('measure').append(s); return s;
+}
+function photoPage(f){ const e = lead(f), s = h('div', 'sheet full' + (f.caption ? ' said' : ''), e); $('measure').append(s); return s; }
+// rows: [title, author, page, kind]; extras are set lighter and say what they are
+function contents(rows){
+  const { s, body } = sheet(''), list = h('div', 'toc', ...rows.map(([t, a, n, kind]) => h('div', 'entry' + (kind ? ' extra' : ''), h('span', 'pg', String(n)), h('div', '', h('strong', '', t), a && h('span', 'from', 'by ' + a)), h('span', 'kind', kind))));
+  body.append(h('div', 'head', big('In this issue')), list, h('div', 'info', preamble(), h('div', 'fine', art('egn-logo', 'full', 'EGN'), produced(), h('p', 'lines', issue.imprint), h('p', '', ADDRESS))));
+  for (let pt = 21; pt > 9 && list.scrollHeight > list.clientHeight + 1; pt--) list.style.fontSize = pt + 'pt';
+  return s;
 }
 function back(){
-  const s = h('div', 'sheet back', preamble(), h('div', 'band', 'in distantia concordia'), circle(),
-    h('div', 'body', ...(issue.backPhoto ? [h('p', 'ad', 'ADVERTISEMENT'), lead(issue.backPhoto)] : []),
-      h('p', 'imprint', h('strong', '', 'European Governews'), ' is produced and distributed by the ', h('strong', '', 'Everything and Nothing Istitute Publishing Division'), issue.imprint ? '\n' + issue.imprint : '')));
+  const s = h('div', 'sheet back' + (issue.backPhoto ? ' photo' : ''), art('egn-logo-on-blue', 'full', 'EGN'), masthead('in distantia\nconcordia', { max: issue.backPhoto ? 62 : 92 }), ...(issue.backPhoto ? [h('div', 'ad', h('p', '', 'ADVERTISMENT'), lead(issue.backPhoto))] : []),
+    h('div', 'low', produced(), h('p', '', issue.date)), foot());
   $('measure').append(s); return s;
 }
 function figure(f, width){
@@ -157,6 +210,20 @@ function figure(f, width){
 // the rest of the text when a paragraph was split. Wide photos stand at the top or bottom of their page, as in a
 // newspaper: when one turns up, the page is filled again with room kept for it.
 const MM = 96 / 25.4;
+const rowsOf = el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+// where to split a paragraph: at least two lines on either side (0 = do not split here)
+function tidy(el, t, lo, must){
+  el.textContent = t.join(''); const all = rowsOf(el); el.textContent = t.slice(0, lo).join('').trimEnd(); let kept = rowsOf(el);
+  if (must && all < 4) return lo;
+  const want = all - kept < 2 ? kept - 1 : kept;
+  if (want < 2) return must ? lo : 0;
+  while (lo > 1 && rowsOf(el) > want) el.textContent = t.slice(0, --lo).join('').trimEnd();
+  return lo;
+}
+function stretch(el){                                  // justify the last line only when it is nearly full anyway
+  const range = document.createRange(); range.setStart(el.firstChild, el.firstChild.length - 1); range.setEnd(el.firstChild, el.firstChild.length);
+  const b = el.getBoundingClientRect(); if (b.right - range.getBoundingClientRect().right < b.width * .2) el.classList.add('cut');
+}
 function fillColumns(items, { i, rest }, cols, taken){
   let k = 0;
   const fits = () => cols[k].scrollHeight <= cols[k].clientHeight + 1;
@@ -174,8 +241,10 @@ function fillColumns(items, { i, rest }, cols, taken){
         while (lo < hi - 1){ const m = (lo + hi) >> 1; el.textContent = t.slice(0, m).join(''); if (fits()) lo = m; else hi = m; }
         if (empty && col.full && !lo) lo = 1;
         if (lo > 6 || (lo && empty)){
+          lo = tidy(el, t, lo, empty && col.full);
+          if (!lo){ el.textContent = all; el.remove(); if (++k === cols.length) return { i, rest }; continue; }
           el.textContent = t.slice(0, lo).join('').trimEnd(); rest = t.slice(lo).join('').trimStart() || null;
-          if (rest) el.classList.add('cut'); else i++;
+          if (rest) stretch(el); else i++;
           if (++k === cols.length) return { i, rest };
           break;
         }
@@ -186,12 +255,23 @@ function fillColumns(items, { i, rest }, cols, taken){
   }
   return { i, rest };
 }
-function pour(items, columns, label, head, opening){
+// last page of a text: find the lowest height at which it still fits, so that the columns end level
+function balance(items, from, cols, taken, tops, H){
+  const fill = height => {
+    cols.forEach((c, k) => { c.replaceChildren(); c.full = false; c.style.alignSelf = 'flex-start'; c.style.height = Math.max(0, height - tops[k]) + 'px'; });
+    return fillColumns(items, from, cols, taken).i >= items.length && cols.every(c => c.scrollHeight <= c.clientHeight + 1);
+  };
+  let lo = 0, hi = Math.ceil(H);
+  if (!fill(hi)){ cols.forEach((c, k) => { c.replaceChildren(); c.full = !tops[k]; }); fillColumns(items, from, cols, taken); return; }
+  while (hi - lo > 2){ const m = (lo + hi) >> 1; if (fill(m)) hi = m; else lo = m; }
+  fill(hi);
+}
+function pour(items, columns, label, head){
   const sheets = [], taken = new Set(), GAP = 6, colW = (182 - GAP * (columns - 1)) / columns; let at = { i:0, rest:null }, carry = [];
   do {
     const first = !sheets.length, tops = carry, bottoms = []; carry = [];
     for (;;){
-      const { s, body } = first && opening ? opening() : sheet(label), cols = h('div', 'cols');
+      const { s, body } = sheet(label), cols = h('div', 'cols');
       if (first && head) body.append(head);
       const list = Array.from({ length:columns }, () => h('div', 'col')), used = { top:list.map(() => 0), bottom:list.map(() => 0) };
       cols.append(...list); body.append(cols);
@@ -206,9 +286,12 @@ function pour(items, columns, label, head, opening){
       };
       tops.forEach(it => stand(it, 'top')); bottoms.forEach(it => stand(it, 'bottom'));
       if (tops.length > 1 && room() < 0){ carry.unshift(tops.pop()); s.remove(); continue; }
-      list.forEach((c, k) => { c.style.marginTop = used.top[k] + 'px'; c.style.marginBottom = used.bottom[k] + 'px'; c.full = !(first && (head || opening)) && !used.top[k] && !used.bottom[k]; });
+      list.forEach((c, k) => { c.style.marginTop = used.top[k] + 'px'; c.style.marginBottom = used.bottom[k] + 'px'; c.full = !(first && head) && !used.top[k] && !used.bottom[k]; });
       const end = fillColumns(items, at, list, taken);
-      if (!end.hit){ at = end; sheets.push(s); break; }
+      if (!end.hit){
+        if (columns > 1 && end.i >= items.length && !carry.length && !bottoms.length) balance(items, at, list, taken, used.top, H);
+        at = end; sheets.push(s); break;
+      }
       // room for this wide photo here? otherwise it opens the next page
       const side = end.top ? 'top' : 'bottom', alone = !tops.length && !bottoms.length && end.top; stand(end.hit, side);
       const left = room(); s.remove(); taken.add(end.hit);
@@ -245,8 +328,8 @@ function collage(photos, label, head){
   size(Math.max(1, Math.min(1.12, room / (best.sum * k))));
   return s;
 }
-function partSheets(p, opening){
-  const label = opening ? 'Editorial' : p.section;
+function partSheets(p){
+  const editorial = p === issue.editorial, label = editorial ? 'Editorial' : p.section;
   const colW = (182 - 6 * (p.columns - 1)) / p.columns;
   const out = p.blocks.filter(b => b.t === 'img' || b.text.trim()).map(b => {
     if (b.t !== 'img') return { ref:b, make: rest => h(b.t === 'h' ? 'h2' : 'p', '', rest ?? b.text.trim()) };
@@ -254,23 +337,36 @@ function partSheets(p, opening){
     const fw = Math.min(w, (span > 1 ? 135 : 110) * ratio);
     return { ref:b, wide: span > 1 && span, make: () => { const f = figure(b.f, fw); f.style.width = fw + 'mm'; return f; } };
   });
-  if (!out.length && !p.photos.length && !p.title.trim() && p.acquis.some(a => a.title.trim() || a.text.trim()) && !opening) return [];      // only something to share
-  const head = h('div', 'head', h('h1', '', p.title || 'Title'));
-  if (p.subtitle) head.append(h('p', 'sub', p.subtitle));
-  if (p.author) head.append(h('p', 'by', 'by ' + p.author));
-  const bare = !opening && !out.length && p.photos.length;      // photos only: the title goes on the first collage page
-  const sheets = bare ? [] : pour(out, p.columns, label, head, opening), col = p.photos;
-  for (let i = 0; i < col.length; i += p.perPage) sheets.push(collage(col.slice(i, i + p.perPage), label, bare && !i && head));
+  if (!out.length && !p.photos.length && !p.title.trim() && p.acquis.some(a => a.title.trim() || a.text.trim())) return [];      // only something to share
+  if (editorial && issue.grolschPhoto) out.push(...titled('Grolsch of the month', issue.grolschPhoto, colW));
+  const head = h('div', 'head', big(p.title.trim() || 'Title', { size:p.titleSize, space:p.titleSpace }));
+  if (p.subtitle.trim()) head.append(h('p', 'sub', p.subtitle));
+  if (p.author.trim()) head.append(h('p', 'by', 'by ' + p.author));
+  if (isExtra(p) && p.side.trim()) head.append(h('div', 'side', ...p.side.trim().split(/\n+/).map(l => h('p', '', l.trim()))));
+  const bare = !out.length && p.photos.length;      // photos only: the title goes on the first collage page
+  const sheets = bare ? [] : pour(out, p.columns, label, head), col = p.photos;
+  sheets.slice(0, -1).forEach(s => { s.querySelector('.next').textContent = 'Continues....'; });
+  for (let i = 0; i < col.length; i += p.perPage) { const s = collage(col.slice(i, i + p.perPage), label, !i && (bare ? head : !isExtra(p) && p.author.trim() && h('div', 'head', big(p.author.trim())))); if (!isExtra(p)) s.classList.add('yellow'); sheets.push(s); }
   return sheets;
 }
+const titled = (text, f, width) => [{ make: () => { const w = Math.min(width, 110 * f.w / f.h), e = figure(f, w); e.style.width = w + 'mm'; return h('div', 'unit', h('h2', '', text), e); } }];   // heading and photo never part
 function acquisSheets(parts){
+  const whole = view === 'editor', colW = (182 - 12) / 3;
   const items = parts.flatMap(p => p.acquis.filter(a => a.title.trim() || a.text.trim()).flatMap(a => [
-    a.title.trim() && { ref:a, make: () => h('h2', '', a.title.trim()) },
-    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) })),
-    p.author.trim() && { ref:a, make: () => h('div', 'from', p.author.trim()) }].filter(Boolean)));
-  return items.length ? pour(items, 3, SECTIONS[1]) : [];
+    { ref:a, make: () => h('h2', '', a.title.trim(), ...(p.author.trim() ? [h('span', 'from', 'by ' + p.author.trim())] : [])) },
+    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) }))]));
+  if (whole && issue.musicPhoto) items.push(...titled('United in Music', issue.musicPhoto, colW), { make: rest => h('p', '', rest ?? 'Keep adding to the Playlist!') });
+  if (whole && issue.birthdays.trim()) items.push({ make: () => h('h2', '', 'Birthdays coming up') }, { make: rest => h('p', '', rest ?? issue.birthdays.trim()) });
+  if (whole && issue.statPhoto) items.push(...titled('quarterly', issue.statPhoto, colW));
+  return items.length ? pour(items, 3, COMMON, h('div', 'head', big(COMMON))) : [];
 }
-function issueSheets(){ return [...partSheets(issue.editorial, cover), ...issue.parts.flatMap(p => partSheets(p)), ...acquisSheets(issue.parts), back()]; }
+function issueSheets(){
+  const e = issue.editorial, editorial = e.blocks.length || e.photos.length || issue.grolschPhoto ? partSheets(e) : [];
+  const open = [cover(), ...(issue.pagePhoto ? [photoPage(issue.pagePhoto)] : [])], shared = acquisSheets(issue.parts), rows = []; let n = open.length + 2;
+  const count = (title, author, sheets, kind = '') => { if (sheets.length) rows.push([oneLine(title), author.trim(), n, kind]); n += sheets.length; return sheets; };
+  const rest = [...count(e.title || 'Editorial', e.author, editorial), ...issue.parts.flatMap(p => { const own = partSheets(p); own.forEach(s => { s.source = p; }); return count(p.title || 'Title', p.author, own, isExtra(p) ? p.section : ''); }), ...count(COMMON, '', shared)];
+  editorial.forEach(s => { s.source = e; }); return [...open, contents(rows), ...rest, back()];
+}
 function render(){
   $('measure').replaceChildren();
   const sheets = view === 'contribute' ? [...partSheets(draft), ...acquisSheets([draft])] : issueSheets();
@@ -289,10 +385,11 @@ function showSize(){
 }
 
 // ---------------------------------------------------------------- forms
-const FIELDS = { fSection:'section', fTitle:'title', fSubtitle:'subtitle', fAuthor:'author', fColumns:'columns', fPerPage:'perPage' };
+const FIELDS = { fSection:'section', fTitle:'title', fSubtitle:'subtitle', fAuthor:'author', fSide:'side', fColumns:'columns', fPerPage:'perPage' };
 for (const [id, key] of Object.entries(FIELDS)) on(id, 'input', () => {
   const p = current(); if (!p) return;
   p[key] = key === 'columns' || key === 'perPage' ? +$(id).value : $(id).value;
+  if (key === 'section') $('sideBox').hidden = !isExtra(p);
   if (view === 'editor') listParts(); if (key === 'columns') listStory(); later();
 });
 function button(text, label, fn, off){ const b = h('button', '', text); b.type = 'button'; b.disabled = !!off; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; }
@@ -436,34 +533,41 @@ function listAcquis(){
   }));
 }
 on('moreAcquis', 'click', () => { current()?.acquis.push({ title:'', text:'' }); listAcquis(); });
-function fill(){ const p = current(); $('form').hidden = !p; if (!p) return; for (const [id, key] of Object.entries(FIELDS)) if ($(id)) $(id).value = p[key]; openGap = -1; listStory(); listPhotos(); listAcquis(); }
+function fill(){ const p = current(); $('form').hidden = !p; if (!p) return; for (const [id, key] of Object.entries(FIELDS)) if ($(id)) $(id).value = p[key]; openGap = -1; listStory(); listPhotos(); listAcquis(); showTitleSet(); if ($('sideBox')) $('sideBox').hidden = !isExtra(p); }
 function listParts(){
-  const row = (p, name, tools) => { const li = h('li', p === editing ? 'on' : '', h('strong', '', p.title || 'Untitled'), h('span', 'opt', name), h('div', 'tools', button('Edit', `Edit ${p.title}`, () => edit(p)), ...tools)); return li; };
+  const row = (p, name, tools) => { const li = h('li', p === editing ? 'on' : '', h('strong', '', oneLine(p.title) || 'Untitled'), h('span', 'opt', name), h('div', 'tools', button('Edit', `Edit ${p.title}`, () => edit(p)), ...tools)); return li; };
   const redo = () => { listParts(); later(); };
   $('parts').replaceChildren(row(issue.editorial, issue.editorial.author || 'by the editors', []), ...issue.parts.map((p, i) => row(p, p.author, [
     button('↑', `Move ${p.title} up`, () => { move(issue.parts, i, -1); redo(); }, !i), button('↓', `Move ${p.title} down`, () => { move(issue.parts, i, 1); redo(); }, i === issue.parts.length - 1),
     button('Remove', `Remove ${p.title}`, () => { if (!confirm(`Remove "${p.title || 'Untitled'}" from this issue?`)) return; issue.parts.splice(i, 1); if (editing === p) edit(null); redo(); })])));
 }
-function edit(p){ editing = p; $('formTitle').textContent = p === issue.editorial ? 'Edit the editorial' : 'Edit this contribution'; fill(); listParts(); if (p) $('form').scrollIntoView({ block:'start' }); }
+function edit(p){ editing = p; $('formTitle').textContent = p === issue.editorial ? 'Edit the editorial' : 'Edit this contribution'; fill(); listParts(); if (!p) return; $('form').scrollIntoView({ block:'start' });
+  const box = $('preview'), at = [...box.querySelectorAll('.sheet')].find(s => s.source === p); if (at) box.scrollTop += at.getBoundingClientRect().top - box.getBoundingClientRect().top - 16; }
 function show(){
   clearTimeout(timer); editing = null; say('');
-  if (view === 'editor'){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; listSpecials(); listParts(); }
+  if (view === 'editor'){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; $('issueBirthdays').value = issue.birthdays; listSpecials(); listParts(); }
   fill(); render(); showSize();
 }
+function setTitle(key, step, low, high){ const p = current(); if (!p) return; p[key] = Math.min(high, Math.max(low, p[key] + step)); showTitleSet(); later(); }
+function showTitleSet(){ const p = current(); if (!p || !$('titleSet')) return; $('sizeNow').textContent = p.titleSize + ' %'; $('spaceNow').textContent = (p.titleSpace > 0 ? '+' : '') + p.titleSpace; }
+on('sizeDown', 'click', () => setTitle('titleSize', -5, 40, 200)); on('sizeUp', 'click', () => setTitle('titleSize', 5, 40, 200));
+on('spaceDown', 'click', () => setTitle('titleSpace', -1, -10, 20)); on('spaceUp', 'click', () => setTitle('titleSpace', 1, -10, 20));
+on('titleAuto', 'click', () => { const p = current(); if (!p) return; p.titleSize = 100; p.titleSpace = 0; p.title = oneLine(p.title); $('fTitle').value = p.title; showTitleSet(); later(); });
 on('formDone', 'click', () => edit(null));
 on('issueNo', 'input', () => { issue.no = $('issueNo').value; later(); });
 on('issueDate', 'input', () => { issue.date = $('issueDate').value; later(); });
 
+on('issueBirthdays', 'input', () => { issue.birthdays = $('issueBirthdays').value; later(); });
 on('issueImprint', 'input', () => { issue.imprint = $('issueImprint').value; later(); });
 function listSpecials(){
-  $('specials').replaceChildren(...[['coverPhoto', 'Cover photo'], ['backPhoto', 'Back page photo']].map(([key, name]) => {
+  $('specials').replaceChildren(...Object.entries(SPECIALS).map(([key, name]) => {
     const f = issue[key], input = h('input'); input.type = 'file'; input.accept = 'image/*';
-    picker(input, null, async ([file]) => { try { issue[key] = { ...await readPhoto(file), caption: f ? f.caption : '' }; say(''); } catch { say('This browser cannot read that photo. Save it as JPEG and try again.', true); } listSpecials(); later(); });
-    const box = h('div', '', h('label', 'btn', (f ? 'Replace ' : 'Choose ') + name.toLowerCase(), input));
+    picker(input, null, async ([file]) => { try { issue[key] = { ...await readPhoto(file, PRINT_SIDE), caption: f ? f.caption : '' }; say(''); } catch { say('This browser cannot read that photo. Save it as JPEG and try again.', true); } listSpecials(); later(); });
+    const box = h('div', '', h('label', 'btn', name + (f ? ': replace photo' : ': choose photo'), input));
     if (!f) return h('div', 'special', box);
     const img = h('img'); img.src = f.url; img.alt = '';
     const cap = h('input'); cap.value = f.caption; cap.maxLength = 1000; cap.addEventListener('input', () => { f.caption = cap.value; later(); });
-    box.append(h('label', '', name + ' caption', cap), button('Remove', 'Remove ' + name.toLowerCase(), () => { issue[key] = null; listSpecials(); later(); }));
+    box.append(h('label', '', 'Caption for ' + name, cap), button('Remove', 'Remove photo: ' + name, () => { issue[key] = null; listSpecials(); later(); }));
     return h('div', 'special', img, box);
   }));
 }
@@ -495,14 +599,13 @@ function complete(){
   say(`Please fill in the ${missing.map(id => id === 'fTitle' ? 'title' : 'author').join(' and the ')} first.`, true);
   $(missing[0]).focus(); return false;
 }
-const draftName = () => `EGN_${safeName(draft.author)}_${safeName(draft.title) || 'Acquis'}`;
+const draftName = () => `EGN_${safeName(draft.author)}_${safeName(draft.title) || 'Common-Market'}`;
 const packDraft = () => ({ format:'egn-contribution', version:2, ...packPart(draft) });
 // Phones can hand a file to the mail app. Elsewhere a website cannot attach files: save it, then offer ways to write the email.
-const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
 let fileUrl = null;
 function link(text, href, cls){ const a = h('a', cls || 'btn', text); a.href = href; return a; }
 function handOver(){                            // real links stay on the page, in case the browser blocks the automatic download
-  const name = draftName() + '.json', subject = `European Governews: ${draft.title || 'Acquis Communautaire'} (${draft.author})`, text = `Attached: ${name}`, q = encodeURIComponent;
+  const name = draftName() + '.json', subject = `European Governews: ${draft.title || COMMON} (${draft.author})`, text = `Attached: ${name}`, q = encodeURIComponent;
   if (fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl = URL.createObjectURL(new Blob([JSON.stringify(packDraft())], { type:'application/json' }));
   const file = link('Save the file again', fileUrl); file.download = name;
@@ -542,13 +645,13 @@ picker($('importFiles'), $('dropFiles'), async files => {
 });
 on('issueSave', 'click', guarded(async () => {
   const parts = []; for (const p of issue.parts) parts.push(packPart(p));
-  download({ format:'egn-issue', version:2, no:issue.no, date:issue.date, imprint:issue.imprint, coverPhoto: packPhoto(issue.coverPhoto), backPhoto: packPhoto(issue.backPhoto), editorial: packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
+  download({ format:'egn-issue', version:2, no:issue.no, date:issue.date, imprint:issue.imprint, birthdays:issue.birthdays, ...eachSpecial(issue, packPhoto), editorial: packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
 }));
 picker($('issueOpen'), null, async ([f]) => {
   if ((issue.parts.length || hasContent({ ...issue.editorial, title:'' })) && !confirm('Replace the current issue with this file?')) return;
   try {
-    const o = await readJson(f, 'egn-issue'), parts = []; for (const p of Array.isArray(o.parts) ? o.parts : []) parts.push(await unpackPart(p));
-    issue = { no:str(o.no, 40), date:str(o.date, 80), imprint:str(o.imprint, 2000), coverPhoto: o.coverPhoto ? await unpackPhoto(o.coverPhoto) : null, backPhoto: o.backPhoto ? await unpackPhoto(o.backPhoto) : null, editorial: await unpackPart(o.editorial), parts }; show(); later(); say('Opened.');
+    const o = await readJson(f, 'egn-issue'), parts = [], special = {}; for (const k of Object.keys(SPECIALS)) special[k] = o[k] ? await unpackPhoto(o[k]) : null; for (const p of Array.isArray(o.parts) ? o.parts : []) parts.push(await unpackPart(p));
+    issue = { no:str(o.no, 40), date:str(o.date, 80), imprint:str(o.imprint, 2000), birthdays:str(o.birthdays, 2000), ...special, editorial: await unpackPart(o.editorial), parts }; show(); later(); say('Opened.');
   } catch { say('That is not a readable working file.', true); }
 });
 on('issueClear', 'click', async () => { if (!confirm('Delete this issue from this browser? Contribution files you saved are not affected.')) return; clearTimeout(timer); issue = newIssue(); await store('readwrite', s => s.delete('issue')); show(); });
@@ -573,11 +676,10 @@ fill(); later();
 // ---------------------------------------------------------------- start
 addEventListener('resize', fitPreview);
 document.fonts.addEventListener('loadingdone', () => later());       // page breaks depend on the real fonts
-const coverMap = new Image(); coverMap.src = '../europe-map.png';   // fetched now, so that the page works offline later
 (async () => {
-  await Promise.all(['400 1em "EGN Serif"', '300 1em "EGN Sans"', '400 1em "EGN Sans"', '700 1em "EGN Sans"'].map(f => document.fonts.load(f, 'AaĀāΩЖ').catch(() => {})));
+  await Promise.all(['400 1em "EGN Serif"', '700 1em "EGN Serif"', '900 1em "EGN Big"', '400 1em "EGN Sans"', '700 1em "EGN Sans"'].map(f => document.fonts.load(f, 'AaĀāΩЖ').catch(() => {})));
   const d = await store('readonly', s => s.get('draft')), i = await store('readonly', s => s.get('issue'));
   if (d) try { draft = wake(await freshen(d)); } catch { say('Your last draft could not be read.', true); }
-  if (i) try { await freshen({ photos:[i.coverPhoto, i.backPhoto] }); for (const p of [i.editorial, ...i.parts]) await freshen(p); issue = { ...newIssue(), ...i, coverPhoto: withUrl(i.coverPhoto), backPhoto: withUrl(i.backPhoto), editorial: wake(i.editorial), parts: i.parts.map(wake) }; } catch { say('The last issue could not be read. Open your working file instead.', true); }
+  if (i) try { await freshen({ photos: Object.keys(SPECIALS).map(k => i[k]) }); for (const p of [i.editorial, ...i.parts]) await freshen(p); issue = { ...newIssue(), ...i, ...eachSpecial(i, withUrl), editorial: wake(i.editorial), parts: i.parts.map(wake) }; } catch { say('The last issue could not be read. Open your working file instead.', true); }
   show();
 })();
