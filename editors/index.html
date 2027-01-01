@@ -42,6 +42,13 @@
         </label>
         <ol id="parts" class="parts"></ol>
 
+        <div id="poolBox" hidden>
+          <h2>Photos</h2>
+          <p class="hint">Every photo from every contribution. Click one to choose where it goes, or drag it into the text you are editing.</p>
+          <div class="row"><button type="button" id="poolToggle" aria-expanded="false">Show all photos</button> <select id="poolWho" aria-label="Whose photos" hidden></select></div>
+          <ul id="pool" class="pool"></ul>
+        </div>
+
         <div class="row">
           <button type="button" class="main" id="issuePdf">Save issue as PDF</button>
           <button type="button" id="issueSave">Save working file</button>

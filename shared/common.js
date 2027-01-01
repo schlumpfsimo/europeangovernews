@@ -3,7 +3,7 @@
 // Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in both pages.
 const $ = id => document.getElementById(id);
 const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   
-const MAX_SIDE = 1800, PRINT_SIDE = 3508,  QUALITY = .82, MAIL_LIMIT = 18e6;
+const MAX_SIDE = 2400, PRINT_SIDE = 3508, QUALITY = .82, MAIL_LIMIT = 18e6;
 
 function h(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 let sayTimer;
@@ -20,10 +20,10 @@ const isExtra = p => p.section !== SECTIONS[0];
 const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', titleSize:100, titleSpace:0, side:'', blocks:[], columns:2, perPage:4, photos:[], acquis:[] });
 const SPECIALS = { coverPhoto:'Cover photo', pagePhoto:'Full-page photo', grolschPhoto:'Grolsch of the month', musicPhoto:'United in Music', statPhoto:'quarterly', backPhoto:'ADVERTISMENT' };
 const eachSpecial = (o, fn) => Object.fromEntries(Object.keys(SPECIALS).map(k => [k, o[k] ? fn(o[k]) : null]));
-const newIssue = () => ({ no:'', date:'', imprint:'', birthdays:'', ...eachSpecial({}), editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
+const newIssue = () => ({ no:'', date:'', imprint:'', birthdays:'', spare:[], ...eachSpecial({}), editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
 
 const toBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-const packPhoto = f => f && { caption:f.caption, data:f.data };
+const packPhoto = f => f && { caption:f.caption, who:f.who, data:f.data };
 function packPart(p){
   const photos = [], blocks = [];
   for (const f of p.photos) photos.push(packPhoto(f));
@@ -63,7 +63,7 @@ async function unpackPhoto(f){
     const blob = toBlob(m[0]);
     const bmp = await createImageBitmap(blob);        // also proves that it really is a picture
     const out = photo(m[0], bmp.width, bmp.height, str(f.caption, 1000));
-    bmp.close();
+    bmp.close(); if (f.who) out.who = str(f.who, 200);      // whose photo it is, once it is used elsewhere
     return out;
 }
 function photo(data, w, h, caption = ''){ return { data, url: URL.createObjectURL(toBlob(data)), w, h, caption }; }
