@@ -41,11 +41,17 @@
     .preamble{
       margin:0 0 14px 0;
       line-height:1.38;
-      font-size:20px;
+      font-size:18px;
       letter-spacing:.1px;
       max-width: 920px;
       padding-right: 210px; /* room for the star circle */
+      min-height:196px;     /* keeps the banner below the star circle */
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      gap:5px;
     }
+    .preamble span{ display:block; padding-left:1.2em; text-indent:-1.2em; }
     .preamble strong{ font-weight:800; }
 
     .banner{
@@ -71,7 +77,6 @@
       transform-origin: 50% 50%;
       filter: drop-shadow(0 1px 0 rgba(0,0,0,.10));
     }
-    .eu-circle{ transition: transform 900ms ease-in-out; }
 
     .masthead{
       margin: 6px 0 10px 0;
@@ -118,7 +123,7 @@
       user-select:none;
     }
 
-    /* Agenda (calendar embed) */
+    /* Agenda (date list) */
     .agenda{ margin-top:56px; }
     .section-title{
       margin:0 0 14px 0;
@@ -129,14 +134,27 @@
       font-size:40px;
       line-height:1.1;
     }
-    .calendar{
-      display:block;
-      width:100%;
-      height:600px;
-      border:1px solid rgba(0,0,0,.10);
-      border-radius:8px;
-      cursor:auto;
+    .dates{ list-style:none; margin:0 0 22px 0; padding:0; font-size:18px; }
+    .dates li{
+      display:grid;
+      grid-template-columns: 1.4fr 1fr auto;
+      gap:4px 16px;
+      align-items:baseline;
+      padding:12px 0;
+      border-bottom:1px solid rgba(0,0,0,.12);
     }
+    .dates time{ font-weight:700; }
+    .agenda a{ color:var(--carp-blue); }
+    .agenda .add-all{
+      display:inline-block;
+      padding:12px 18px;
+      background:var(--carp-blue);
+      color:#fff;
+      font-weight:700;
+      text-decoration:none;
+    }
+    .agenda .add-all:hover{ text-decoration:underline; }
+    .agenda a:focus-visible{ outline:3px solid var(--star); outline-offset:2px; }
 
     /* Contact details further down */
     .imprint{
@@ -149,14 +167,16 @@
     }
 
     @media (max-width: 680px){
-      .preamble{ font-size:16px; padding-right:0; }
+      .preamble{ font-size:16px; padding-right:0; min-height:0; }
       .banner{ font-size:18px; padding:10px 8px; }
       .masthead{ font-size:54px; }
       .imprint{ font-size:14px; margin-top: 48px; }
       .agenda{ margin-top:40px; }
       .section-title{ font-size:30px; }
       .eu-circle{ position:static; display:block; margin:0 auto 10px auto; width: 140px; height: 140px; }
-      .calendar{ height:450px; }
+      .dates{ font-size:16px; }
+      .dates li{ grid-template-columns: 1fr auto; }
+      .dates time{ grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -192,10 +212,10 @@
     </svg>
 
     <p class="preamble">
-      <strong>RESOLVED</strong> to uphold the bonds of friendship that overcome all frontiers,<br>
-      <strong>DETERMINED</strong> to preserve the ties forged through tears, laughter, and Grolsch,<br>
-      <strong>IN VIEW</strong> of further steps to be taken in order to advance Friendship integration,<br>
-      <strong>HAVE DECIDED</strong> to establish European Governews and to this end are publishing a common paper.
+      <span><strong>RESOLVED</strong> to uphold the bonds of friendship that overcome all frontiers,</span>
+      <span><strong>DETERMINED</strong> to preserve the ties forged through tears, laughter, and Grolsch,</span>
+      <span><strong>IN VIEW</strong> of further steps to be taken in order to advance Friendship integration,</span>
+      <span><strong>HAVE DECIDED</strong> to establish European Governews and to this end are publishing a common paper.</span>
     </p>
 
     <div class="banner">in distantia concordia</div>
@@ -215,8 +235,30 @@
 
     <section class="agenda">
       <h2 class="section-title">Agenda</h2>
-      <iframe class="calendar" title="European Governews agenda" loading="lazy"
-        src="https://calendar.google.com/calendar/embed?src=everythingnothingistitute%40gmail.com&ctz=Europe%2FBerlin"></iframe>
+      <!-- Dates live here and in agenda.ics: change both together -->
+      <ul class="dates">
+        <li>
+          <time datetime="2027-03-19">Friday, 19 March 2027</time>
+          <span>Deadline 01/2027</span>
+          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2001%2F2027&amp;dates=20270319%2F20270320" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 01/2027 to Google Calendar">+ Google Calendar</a>
+        </li>
+        <li>
+          <time datetime="2027-06-25">Friday, 25 June 2027</time>
+          <span>Deadline 02/2027</span>
+          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2002%2F2027&amp;dates=20270625%2F20270626" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 02/2027 to Google Calendar">+ Google Calendar</a>
+        </li>
+        <li>
+          <time datetime="2027-09-24">Friday, 24 September 2027</time>
+          <span>Deadline 03/2027</span>
+          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2003%2F2027&amp;dates=20270924%2F20270925" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 03/2027 to Google Calendar">+ Google Calendar</a>
+        </li>
+        <li>
+          <time datetime="2027-12-17">Friday, 17 December 2027</time>
+          <span>Deadline 04/2027</span>
+          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2004%2F2027&amp;dates=20271217%2F20271218" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 04/2027 to Google Calendar">+ Google Calendar</a>
+        </li>
+      </ul>
+      <a class="add-all" href="agenda.ics">Add all four dates to your calendar</a>
     </section>
 
     <p class="imprint">
@@ -227,14 +269,24 @@
   </div>
 
   <script>
-    // Rotate star circle one more full turn on every click (anywhere on page)
+    // Stars turn slowly all the time; every click adds one quick extra turn
     const euCircle = document.getElementById('euCircle');
-    let turns = 0;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const SLOW = 360 / 40000;          // degrees per ms: one turn in 40 s
+    let angle = 0, extra = 0, last = performance.now();
 
-    document.addEventListener('click', () => {
-      turns++;
-      euCircle.style.transform = `rotate(${turns * 360}deg)`;
-    }, { passive: true });
+    function spin(now){
+      const dt = Math.min(now - last, 100);   // no jump after a hidden tab
+      last = now;
+      const boost = extra * (1 - Math.exp(-dt / 300));
+      extra -= boost;
+      if(!calm.matches) angle = (angle + SLOW * dt + boost) % 360;
+      euCircle.style.transform = `rotate(${angle}deg)`;
+      requestAnimationFrame(spin);
+    }
+    requestAnimationFrame(spin);
+
+    document.addEventListener('click', () => { if(!calm.matches) extra += 360; }, { passive: true });
 
     // ---- Pixel Europe map (canvas) ----
     // One character per pixel: "." = sea, any other char = index into MAP_NAMES
@@ -425,7 +477,8 @@
     }
     c.addEventListener('pointermove', pick);
     c.addEventListener('pointerdown', pick);
-    c.addEventListener('pointerleave', () => { current = -1; draw(-1); caption.textContent = 'Europe'; });
+    // touch fires pointerleave as soon as the finger lifts: keep the tapped country then
+    c.addEventListener('pointerleave', ev => { if(ev.pointerType === 'touch') return; current = -1; draw(-1); caption.textContent = 'Europe'; });
   </script>
 </body>
 </html>
