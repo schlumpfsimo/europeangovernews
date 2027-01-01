@@ -11,18 +11,17 @@ h1,h2,.name,time,.mail,.submit text{ font-family:"EGN Big",Arial,sans-serif; fon
 .top img{ display:block; height:34px; } .top nav{ text-align:right; } .top nav a{ margin-left:16px; text-underline-offset:4px; }
 
 /* name and map share one stage, measured in its own width (cqw) */
-.hero{ --mw:100cqw; --ml:0cqw; --size:17.9cqw; --tl:2.6cqw; --tt:5cqw; --mt:0cqw; position:relative; container-type:inline-size; overflow:hidden; cursor:crosshair; }
+.hero{ --mw:100cqw; --ml:0cqw; --size:17.9cqw; --tl:2.6cqw; --tt:5cqw; --mt:0cqw; --pl:62.5cqw; --pt:39.4cqw; --pw:35.5cqw; --ps:1.36cqw; position:relative; container-type:inline-size; overflow:hidden; cursor:crosshair; }
 .hero::before{ content:""; display:block; height:78cqw; }
 .map,.swap,.sky{ position:absolute; top:var(--mt); left:var(--ml); width:var(--mw); height:calc(var(--mw) * 208 / 240); }
 .name{ position:absolute; left:var(--tl); top:var(--tt); font-size:var(--size); line-height:.87; white-space:nowrap; }
 .name span{ display:block; margin-left:-.035em; } .name span+span{ margin-left:-.044em; }
 .swap{ color:var(--star); -webkit-mask:url(map.svg) 0 0/100% 100% no-repeat; mask:url(map.svg) 0 0/100% 100% no-repeat; pointer-events:none; }
 .swap .name{ left:calc(var(--tl) - var(--ml)); top:calc(var(--tt) - var(--mt)); }
-.sky{ fill:#fff; pointer-events:none; shape-rendering:crispEdges; }
-
-.preamble{ padding:max(44px,7vw) var(--pad); background:var(--blue); color:#fff; }
-.preamble p{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:0 4vw; align-items:baseline; margin:0; padding:1.6vw 0; border-top:2px solid #fff; font-size:max(18px,1.75vw); line-height:1.35; }
-.preamble strong{ font:900 clamp(34px,5.4vw,104px)/.95 "EGN Big",Arial,sans-serif; letter-spacing:-.045em; color:var(--star); }
+.preamble{ position:absolute; left:var(--pl); top:var(--pt); width:var(--pw); font-size:var(--ps); line-height:1.34; }
+.preamble p{ margin:0 0 .5em; } .preamble strong{ font:900 1.02em/1 "EGN Big",Arial,sans-serif; letter-spacing:-.01em; }
+.swap .preamble{ left:calc(var(--pl) - var(--ml)); top:calc(var(--pt) - var(--mt)); }
+.sky{ fill:#fff; pointer-events:none; }
 
 .deadlines{ padding:max(44px,7vw) var(--pad); background:#fff; }
 .deadlines h2,.contact h2{ font-size:clamp(40px,7.4vw,140px); line-height:.9; margin-left:-.03em; }
@@ -36,7 +35,7 @@ h1,h2,.name,time,.mail,.submit text{ font-family:"EGN Big",Arial,sans-serif; fon
 .add a:hover,.all:hover{ background:var(--star); color:var(--blue); }
 .deadlines :focus-visible{ outline-color:var(--star); }
 .deadlines li:hover{ background:var(--star); padding-left:14px; padding-right:14px; }
-.deadlines li.next time{ font-size:clamp(50px,13vw,250px); line-height:.95; } .deadlines li.next{ background:var(--star); padding:18px 14px 22px; }
+.deadlines li.next{ background:var(--star); padding-left:14px; padding-right:14px; }
 .deadlines li.past{ opacity:.4; } .deadlines li.past time{ text-decoration:line-through; } .deadlines li.past .add{ visibility:hidden; }
 .all{ margin-top:26px; }
 
@@ -50,11 +49,12 @@ h1,h2,.name,time,.mail,.submit text{ font-family:"EGN Big",Arial,sans-serif; fon
 .mail:hover{ color:#fff; } .contact p{ margin:0; max-width:38em; }
 
 @media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } }
+@media (max-width:1150px){                             /* closer in on the map, the preamble below Italy */
+  .hero{ --mw:190cqw; --ml:-27cqw; --tl:4cqw; --tt:5cqw; --mt:25cqw; --size:17.9cqw; --pl:4cqw; --pt:186cqw; --pw:92cqw; --ps:max(16px,3cqw); } .hero::before{ height:calc(192cqw + 15.5 * var(--ps)); }
+}
 @media (max-width:760px){
   html{ scroll-padding-top:82px; } body{ font-size:17px; } .motto{ font-size:14px; } .top{ font-size:14px; gap:8px; grid-template-columns:auto auto; justify-content:space-between; } .top nav{ grid-column:1/-1; text-align:left; display:flex; justify-content:space-between; } .top nav a{ margin:0; }
-  .hero{ --mw:190cqw; --ml:-27cqw; --tl:4cqw; --tt:5cqw; --mt:25cqw; --size:17.9cqw; } .hero::before{ height:182cqw; }
-  .preamble p{ display:block; padding:16px 0 20px; } .preamble strong{ display:block; margin-bottom:6px; }
   .deadlines li,.deadlines li.next{ grid-template-columns:1fr auto; padding:14px 0; } .deadlines li.next{ padding:16px 12px; margin:0 -12px; }
-  .deadlines time{ grid-column:1/-1; grid-row:2; margin:4px 0 10px; font-size:13vw; } .deadlines li.next time{ font-size:17.5vw; } .issue{ grid-column:1; grid-row:1; } .left{ grid-column:2; grid-row:1; text-align:right; } .add{ grid-column:1/-1; grid-row:3; }
+  .deadlines time{ grid-column:1/-1; grid-row:2; margin:4px 0 10px; font-size:13vw; } .issue{ grid-column:1; grid-row:1; } .left{ grid-column:2; grid-row:1; text-align:right; } .add{ grid-column:1/-1; grid-row:3; }
   .deadlines li.past time{ margin-bottom:0; } .deadlines li.past .add{ display:none; }
 }

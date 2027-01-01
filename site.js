@@ -5,24 +5,29 @@ const add = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag
 
 // ---- places that twinkle on the map. Positions in map pixels, from tools/build-map.mjs; the first is the strongest.
 const CITIES = [[91, 121], [94, 114], [91, 114], [134, 131], [107, 140], [57, 100], [122, 113], [101, 140], [104, 141], [119, 152], [115, 161]];
-// pixel stars, from a dot to a cross with longer arms
-const cross = (x, y, n) => `M${x} ${y - n}h1v${2 * n + 1}h-1zM${x - n} ${y}h${2 * n + 1}v1h-${2 * n + 1}z` + (n > 2 ? `M${x - 1} ${y - 1}h3v3h-3z` : '');
+// the tilted star of the logo, n = its radius in map pixels
+const STAR = Array.from({ length: 10 }, (_, i) => { const q = i % 2 ? .45 : 1, a = (i * 36 - 90) * Math.PI / 180, v = q * Math.sin(a) * .78; return [q * Math.cos(a) - v * .65, v]; });
+const star = (x, y, n) => n < .3 ? '' : 'M' + STAR.map(([u, v]) => `${(x + .5 + u * n).toFixed(2)} ${(y + .5 + v * n).toFixed(2)}`).join('L') + 'z';
 const hero = document.getElementById('hero'), sky = document.getElementById('sky');
-const lights = CITIES.map(([x, y], i) => ({ x, y, e: add(sky, 'path', {}), most: i ? 2 : 5, wait: i ? Math.random() * 14 : 0, t: 0 }));
-const WAVE = [0, .2, .45, .75, 1, 1, .75, .45, .2, 0];
-let timer = null;
+const lights = CITIES.map(([x, y], i) => ({ x, y, e: add(sky, 'path', {}), chief: !i, t: -1 }));
+// all of it is chance: when a place lights up, how large and how fast. The first is larger and comes more often.
+const any = (a, b) => a + Math.random() * (b - a);
 function twinkle(){
   for (const l of lights){
-    if (l.wait > 0){ l.wait--; l.e.setAttribute('d', ''); continue; }
-    l.e.setAttribute('d', cross(l.x, l.y, Math.round(WAVE[l.t] * l.most)));
-    if (++l.t === WAVE.length){ l.t = 0; l.wait = l.most === 5 ? 2 : 3 + Math.random() * 16; }
+    if (l.t < 0){
+      l.e.setAttribute('d', ''); if (Math.random() > (l.chief ? .05 : .018)) continue;
+      l.t = 0; l.speed = any(.03, .11); l.size = l.chief ? any(5.5, 8.5) : any(1.8, 4.2);
+    }
+    l.e.setAttribute('d', star(l.x, l.y, Math.sin(l.t * Math.PI) * l.size));
+    l.t += l.speed; if (l.t > 1) l.t = -1;
   }
 }
+let timer = null;
 function light(on){
   clearInterval(timer); timer = null;
-  if (!on) return lights.forEach(l => l.e.setAttribute('d', ''));
-  if (calm.matches) return lights.forEach(l => l.e.setAttribute('d', cross(l.x, l.y, l.most - 1)));
-  twinkle(); timer = setInterval(twinkle, 90);
+  if (!on) return lights.forEach(l => { l.t = -1; l.e.setAttribute('d', ''); });
+  if (calm.matches) return lights.forEach(l => l.e.setAttribute('d', star(l.x, l.y, l.chief ? 6.5 : 3)));
+  twinkle(); timer = setInterval(twinkle, 40);
 }
 if (matchMedia('(hover: hover)').matches){
   hero.addEventListener('pointerenter', () => light(true)); hero.addEventListener('pointerleave', () => light(false));
@@ -56,7 +61,7 @@ if (!calm.matches){
   document.getElementById('submit').addEventListener('pointerenter', () => { boost += .35; });
 }
 
-// ---- deadlines: the next one is large, with the days left
+// ---- deadlines: the next one is marked, with the days left
 const today = new Date(); today.setHours(0, 0, 0, 0); let next = true;
 for (const li of document.querySelectorAll('.deadlines li')){
   const [y, m, d] = li.dataset.date.split('-').map(Number), days = Math.round((new Date(y, m - 1, d) - today) / 864e5), left = li.querySelector('.left');
