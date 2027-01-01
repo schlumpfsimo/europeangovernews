@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <!-- connect-src and form-action 'none': the browser refuses to send texts or photos anywhere -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>European Governews: layout</title>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="layout.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="../">European Governews</a>
+    <nav>
+      <a href="#contribute" data-view="contribute">My contribution</a>
+      <a href="#editor" data-view="editor">Editors</a>
+    </nav>
+  </header>
+  <noscript><p class="note">This page needs JavaScript.</p></noscript>
+
+  <main>
+    <div class="panel">
+      <section id="viewEditor" hidden>
+        <h1>Put the issue together</h1>
+        <label>Issue <input id="issueNo" maxlength="40" placeholder="1/27"></label>
+        <label>Date <input id="issueDate" maxlength="80" placeholder="19 March 2027"></label>
+
+        <h2>Cover and back page</h2>
+        <div id="specials"></div>
+        <label>Imprint on the back page <textarea id="issueImprint" rows="3" maxlength="2000" placeholder="Editors, contact"></textarea></label>
+
+        <h2>Contributions</h2>
+        <label class="drop" id="dropFiles">Add contribution files
+          <input type="file" id="importFiles" accept=".json,application/json" multiple>
+        </label>
+        <ol id="parts" class="parts"></ol>
+
+        <div class="row">
+          <button type="button" class="main" id="issuePdf">Save issue as PDF</button>
+          <button type="button" id="issueSave">Save working file</button>
+          <label class="btn">Open working file <input type="file" id="issueOpen" accept=".json,application/json"></label>
+          <button type="button" id="issueClear">Start over</button>
+        </div>
+        <p class="hint">The working file holds the whole issue, so another editor can carry on with it.</p>
+      </section>
+
+      <section id="form">
+        <div class="formhead"><h1 id="formTitle">Make your pages</h1><button type="button" id="formDone" hidden>Close</button></div>
+        <label>Section
+          <select id="fSection"><option>State of the Union</option><option>Acquis Communautaire</option></select>
+        </label>
+        <label>Title <input id="fTitle" maxlength="300"></label>
+        <label>Subtitle <span class="opt">optional</span> <input id="fSubtitle" maxlength="500"></label>
+        <label>Author <input id="fAuthor" maxlength="200"></label>
+        <label>Text <textarea id="fText" rows="12"></textarea></label>
+        <p class="hint">Empty line: new paragraph. A line starting with # becomes a subheading. There is no length limit.</p>
+        <label>Text columns
+          <select id="fColumns"><option value="1">One</option><option value="2">Two</option><option value="3">Three</option></select>
+        </label>
+
+        <h2>Photos</h2>
+        <label class="drop" id="dropPhotos">Add photos
+          <input type="file" id="fPhotos" accept="image/*" multiple>
+        </label>
+        <label>Photos per collage page
+          <select id="fPerPage"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select>
+        </label>
+        <ol id="photos" class="photos"></ol>
+      </section>
+
+      <section id="viewContribute">
+        <div class="row">
+          <button type="button" class="main" id="save">Save contribution file</button>
+          <label class="btn">Open contribution file <input type="file" id="open" accept=".json,application/json"></label>
+          <button type="button" id="example">Show an example</button>
+          <button type="button" id="clear">Delete draft</button>
+        </div>
+        <p class="hint">Save the file, then attach it to an email to the editors. <span id="size"></span></p>
+
+        <section class="safe">
+          <h2>Is this safe?</h2>
+          <p><strong>Yes, as safe as sending your text and photos by email, because that is what you are doing.</strong> This page only helps you arrange them first.</p>
+          <ul>
+            <li><strong>Nothing is uploaded.</strong> Your text and photos are handled inside your own browser. This site has no server that could receive them, and the page tells your browser to block any attempt to send them.</li>
+            <li><strong>You send the file yourself.</strong> Whoever can read your emails could read it, just like any other attachment. It is not encrypted.</li>
+            <li><strong>Photos lose their hidden data.</strong> Where and when a photo was taken and with which phone is removed from the file.</li>
+            <li><strong>Your draft stays in this browser</strong> until you press "Delete draft". Do that on a shared computer.</li>
+            <li><strong>Opening the page is like opening any website.</strong> The host, GitHub, can see that someone visited, but not what you write.</li>
+          </ul>
+          <p>To check for yourself: load the page, switch off your internet connection and carry on. Everything still works.</p>
+          <p>Please only use photos of people who agree to be in the paper.</p>
+        </section>
+      </section>
+      <p id="status" role="status"></p>
+    </div>
+
+    <div class="preview" id="preview" aria-label="Preview"></div>
+  </main>
+  <div id="measure" aria-hidden="true"></div>
+  <script src="layout.js"></script>
+</body>
+</html>
