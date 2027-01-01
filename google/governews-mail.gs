@@ -65,7 +65,9 @@ function rows_(name) {
 
 var issueKey_ = function (s) { var m = String(s).trim().match(/^0?(\d{1,2})\/(?:20)?(\d{2})$/); return m ? m[1] + '/' + m[2] : ''; };
 
-/** Reads the contact list (the first tab that is not ours): an address, the name left of it, an x per issue. */
+/** Reads the contact list (the first tab that is not ours): an address, the name left of it, an x per issue.
+ *  "reader" in column R: gets the magazine, but is not asked to contribute. Empty: an author.
+ *  The word is found in any column, so it still works when a new issue column moves R to the right. */
 function people_() {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(function (s) { return ['Emails', 'Sent'].indexOf(s.getName()) < 0; })[0];
   var all = sh.getDataRange().getDisplayValues(), head = all[0].map(issueKey_), seen = {}, people = [];
@@ -74,7 +76,7 @@ function people_() {
       var m = r[c].match(/[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+/);
       if (!m) continue;
       var to = m[0], k = to.toLowerCase();
-      if (!seen[k]) people.push({ to: to, name: c ? r[c - 1].trim() : '', sent: head.filter(function (h, i) { return h && /^x$/i.test(r[i].trim()); }) });
+      if (!seen[k]) people.push({ to: to, name: c && !/^reader$/i.test(r[c - 1].trim()) ? r[c - 1].trim() : '', reader: r.some(function (z) { return /^reader$/i.test(z.trim()); }), sent: head.filter(function (h, i) { return h && /^x$/i.test(r[i].trim()); }) });
       seen[k] = true;
       break;
     }
@@ -213,7 +215,8 @@ textarea{resize:vertical} .two{display:grid;grid-template-columns:1fr 1fr;gap:10
 .hint{margin:0 0 12px;color:#555;font-size:12.5px;font-weight:normal} #right{display:flex;flex-direction:column;min-width:0} #subject{padding:6px 0 8px;font-weight:bold} iframe{flex:1;width:100%;border:1px solid #ccc}
 #who{max-height:180px;overflow:auto;border:1px solid #8b93a5;padding:6px 8px;margin:6px 0 12px} #who label{font-weight:normal;margin:0;padding:2px 0} #who input{display:inline;width:auto;margin:0 6px 0 0} #who small{color:#666} .row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 #msg{min-height:20px;margin:4px 0 8px;font-weight:bold} #msg.bad{color:#b00020} h2{font-size:15px;margin:16px 0 4px;color:#039}
-</style></head><body><main><div id="left">
+#wait{padding:14px 16px;margin:0 0 14px;background:#fc0;color:#039;font-weight:bold} #wait.bad{background:#b00020;color:#fff} #wait:empty{display:none}
+</style></head><body><div id="wait">Loading your emails and the contact list…</div><main><div id="left">
 <div class="two"><label>Email <select id="pick"></select></label><label>Issue <select id="issue"></select></label></div>
 <label>Name of this email <input id="Name"></label>
 <label>Subject <input id="Subject"></label>
@@ -224,7 +227,7 @@ textarea{resize:vertical} .two{display:grid;grid-template-columns:1fr 1fr;gap:10
 <div class="two"><label>Button <input id="Button"></label><label>Link <input id="Link"></label></div>
 <label>Signature <textarea id="Signature" rows="4"></textarea></label>
 <div class="row"><button id="save">Save text</button><button id="fresh">New email</button></div>
-<h2>Who gets it</h2><div class="row"><button id="all">Everybody</button><button id="missing">Not contributed yet</button><button id="none">Nobody</button></div><div id="who"></div>
+<h2>Who gets it</h2><div class="row"><button id="all">All authors</button><button id="both">Authors and readers</button><button id="missing">Not contributed yet</button><button id="none">Nobody</button></div><div id="who"></div><p class="hint">Readers are ticked by themselves only for the email "New edition". Everybody can be one: write "reader" in column R of the contact list. Empty = author.</p>
 <form id="form"><input type="hidden" name="data" id="data"><label>Attachment (up to 18 MB) <input type="file" name="file" id="file"></label></form>
 <div id="msg" role="status"></div><div class="row"><button id="test">Send test to us</button><button id="go" class="go">Send</button></div>
 </div><div id="right"><div id="subject"></div><iframe id="view" sandbox title="Preview"></iframe></div></main><script>
@@ -234,23 +237,27 @@ function call(name,args,ok){var r=google.script.run.withSuccessHandler(ok).withF
 function letter(){var l={};F.forEach(function(f){l[f]=$(f).value});return l}
 function lock(b){busy=b;['save','test','go'].forEach(function(i){$(i).disabled=b});if(!b)count()}
 function chosen(){return [].filter.call($('who').querySelectorAll('input'),function(i){return i.checked}).map(function(i){return S.people[i.value]})}
-function count(){var n=chosen().length;$('go').textContent='Send to '+n+(n===1?' person':' people');$('go').disabled=busy||!n||!S.right;$('test').disabled=busy||!S.right}
+function count(){var n=chosen().length;$('go').textContent='Send to '+n+(n===1?' person':' people');$('go').disabled=busy||!n||!S||!S.right;$('test').disabled=busy||!S||!S.right}
 function show(){clearTimeout(timer);timer=setTimeout(function(){var t=++turn;call('preview',[letter(),$('issue').value,chosen()[0]||S.people[0]],function(m){if(t!==turn)return;$('subject').textContent='Subject: '+m.subject;$('view').srcdoc=m.html;if(m.unknown.length)say('Not understood: '+m.unknown.join(', '),true);else if(/^Not understood/.test($('msg').textContent))say('')})},500)}
 function fillPick(n){$('pick').replaceChildren.apply($('pick'),S.letters.map(function(l,i){return new Option(l.Name,i)}));$('pick').value=n}
-function load(){var l=S.letters[$('pick').value]||{};F.forEach(function(f){$(f).value=l[f]||''});var uses=F.some(function(f){return /[{]\\s*issue\\s*[}]/i.test(l[f]||'')});if(!uses)$('issue').value='';else if(!$('issue').value)$('issue').value=S.issue;show()}
+function load(){var l=S.letters[$('pick').value]||{};F.forEach(function(f){$(f).value=l[f]||''});var uses=F.some(function(f){return /[{]\\s*issue\\s*[}]/i.test(l[f]||'')});if(!uses)$('issue').value='';else if(!$('issue').value)$('issue').value=S.issue;readers(l.Name);count();show()}
+function readers(name){var on=/^new edition/i.test(name||'');boxes(function(p,i){if(p.reader)i.checked=on})}
+function boxes(f){[].forEach.call($('who').querySelectorAll('input'),function(i){f(S.people[i.value],i)})}
 function tick(f){[].forEach.call($('who').querySelectorAll('input'),function(i){i.checked=f(S.people[i.value])});count();show()}
 function check(l){if($('file').files[0]&&$('file').files[0].size>18e6)return 'The attachment is too large for an email. Export a smaller PDF.';if(!l.Subject.trim()||!l.Text.trim())return 'Subject and text are needed.';if(l.Button.trim()&&!/^(https?:[/][/]|mailto:|reply:)/i.test(l.Link.trim()))return 'The button needs a link that starts with https:// or reply:';if(!l.Name.trim())return 'Give the email a name first.';return ''}
 function post(test){var l=letter(),bad=check(l),to=chosen();if(bad)return say(bad,true);if(!test&&!confirm('Send "'+l.Name+'"'+($('issue').value?' for issue '+$('issue').value:'')+' to '+to.length+(to.length===1?' person':' people')+'?\\n\\n'+to.map(function(p){return p.name||p.to}).join(', ')+($('file').files[0]?'\\n\\nAttachment: '+$('file').files[0].name:'\\n\\nNo attachment.')))return;
 $('data').value=JSON.stringify({letter:l,issue:$('issue').value,to:to.map(function(p){return p.to}),test:test});lock(true);say('Sending. Keep this window open.');
 call('send',[$('form')],function(r){lock(false);say((test?'Test sent to '+S.account+'.':r.sent+' sent.')+(r.skipped?' '+r.skipped+' skipped, they already got this email. To send it again, give it a new name.':'')+(r.failed.length?' Failed: '+r.failed.join(', '):''),r.failed.length>0)})}
 $('form').onsubmit=function(){return false};
-call('start',[],function(s){S=s;fillPick(0);$('issue').add(new Option('No issue',''));s.issues.forEach(function(i){$('issue').add(new Option(i,i))});$('issue').value=s.issue;
-s.people.forEach(function(p,i){var l=document.createElement('label'),c=document.createElement('input'),m=document.createElement('small');c.type='checkbox';c.value=i;c.checked=true;c.onchange=function(){count();show()};m.textContent=p.name?' '+p.to:' no name in the list, will be called "author"';l.append(c,p.name||p.to,m);$('who').append(l)});
-load();count();if(!s.right)say('You can write here, but not send: you are signed in as '+s.account+'. Sign in with the European Governews account.',true)});
+function stuck(why){if(S)return;$('wait').className='bad';$('wait').textContent='Google does not let this window work. '+why+' The usual reason: several Google accounts are open in this browser. Open a private window, sign in only with the European Governews account and try again.'}
+var slow=setTimeout(function(){stuck('There was no answer.')},20000);
+google.script.run.withFailureHandler(function(e){clearTimeout(slow);stuck(e&&e.message?'It says: '+e.message+'.':'')}).withSuccessHandler(function(s){clearTimeout(slow);S=s;$('wait').textContent='';fillPick(0);$('issue').add(new Option('No issue',''));s.issues.forEach(function(i){$('issue').add(new Option(i,i))});$('issue').value=s.issue;
+s.people.forEach(function(p,i){var l=document.createElement('label'),c=document.createElement('input'),m=document.createElement('small');c.type='checkbox';c.value=i;c.checked=!p.reader;c.onchange=function(){count();show()};m.textContent=(p.reader?' reader':'')+(p.name?' '+p.to:' no name in the list, will be called "author"');l.append(c,p.name||p.to,m);$('who').append(l)});
+load();count();if(!s.right)say('You can write here, but not send: you are signed in as '+s.account+'. Sign in with the European Governews account.',true)}).start();
 $('pick').onchange=load;$('issue').onchange=show;F.forEach(function(f){$(f).oninput=show});
-$('all').onclick=function(){tick(function(){return true})};$('none').onclick=function(){tick(function(){return false})};
-$('missing').onclick=function(){var i=$('issue').value;if(!i)return say('Choose an issue first.',true);if(S.columns.indexOf(i)<0)return say('The contact list has no column '+i+' yet. Add one in the first row and put an x for everybody who sent something.',true);say('');tick(function(p){return p.sent.indexOf(i)<0})};
-$('fresh').onclick=function(){$('pick').selectedIndex=-1;F.forEach(function(f){$(f).value=''});$('Text').value='Dear {first name}\\n\\n';$('Signature').value=S.sign;$('issue').value='';say('');show();$('Name').focus()};
+$('all').onclick=function(){tick(function(p){return !p.reader})};$('both').onclick=function(){tick(function(){return true})};$('none').onclick=function(){tick(function(){return false})};
+$('missing').onclick=function(){var i=$('issue').value;if(!i)return say('Choose an issue first.',true);if(S.columns.indexOf(i)<0)return say('The contact list has no column '+i+' yet. Add one in the first row and put an x for everybody who sent something.',true);say('');tick(function(p){return !p.reader&&p.sent.indexOf(i)<0})};
+$('fresh').onclick=function(){$('pick').selectedIndex=-1;readers('');count();F.forEach(function(f){$(f).value=''});$('Text').value='Dear {first name}\\n\\n';$('Signature').value=S.sign;$('issue').value='';say('');show();$('Name').focus()};
 $('save').onclick=function(){lock(true);var l=letter();call('saveLetter',[l],function(r){S.letters=r;fillPick(r.map(function(x){return x.Name}).indexOf(l.Name));lock(false);say('Saved.')})};
 $('test').onclick=function(){post(true)};$('go').onclick=function(){post(false)};
 </script></body></html>`;
