@@ -76,10 +76,8 @@ const write = document.getElementById('write'); write.replaceChildren(mail.slice
  write.href = mail;
 document.getElementById('goOn').href = `${mail}?subject=${encodeURIComponent(yes)}&body=${encodeURIComponent(yes + '.')}`;
 
-// ---- the question over the page: until the first deadline, until answered, and once per visit
-const ask = document.getElementById('continue'), note = (where, v) => { try { return v ? where.setItem('egn-continue', v) : where.getItem('egn-continue'); } catch { return null; } };
-if (new Date() < new Date('2027-01-16T00:00') && !location.hash && !note(localStorage) && !note(sessionStorage)){ ask.showModal(); ask.focus(); }
-ask.addEventListener('close', () => note(sessionStorage, 'later'));
+// ---- the question over the page: every time the site opens, up to and including 15 January 2027
+const ask = document.getElementById('continue');
+if (new Date() < new Date('2027-01-16T00:00')){ ask.showModal(); ask.focus(); }
 ask.addEventListener('click', e => { const r = ask.getBoundingClientRect(); if (e.target === ask && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) ask.close(); });      // beside the window
 document.getElementById('later').addEventListener('click', () => ask.close());
-document.getElementById('goOn').addEventListener('click', () => note(localStorage, 'yes'));
