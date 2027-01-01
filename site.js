@@ -29,9 +29,7 @@ function light(on){
   if (calm.matches) return lights.forEach(l => l.e.setAttribute('d', star(l.x, l.y, l.chief ? 6.5 : 3)));
   twinkle(); timer = setInterval(twinkle, 40);
 }
-if (matchMedia('(hover: hover)').matches){
-  hero.addEventListener('pointerenter', () => light(true)); hero.addEventListener('pointerleave', () => light(false));
-} else new IntersectionObserver(([e]) => light(e.isIntersecting), { threshold: .2 }).observe(hero);      // no mouse: twinkle while in view
+new IntersectionObserver(([e]) => light(e.isIntersecting), { threshold: .1 }).observe(hero);      // while the map is in view, also behind the window
 
 // ---- twelve stars fly around "Submit", behind it at the top, in front at the bottom; the same orbit as in the logo
 const behind = document.getElementById('behind'), before = document.getElementById('before');
