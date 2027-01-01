@@ -49,7 +49,12 @@
         <label>Section
           <select id="fSection"><option>State of the Union</option><option>Acquis Communautaire</option></select>
         </label>
-        <label>Title <input id="fTitle" maxlength="300"></label>
+        <label>Title <span class="opt">Enter starts a new line</span> <textarea id="fTitle" rows="3" maxlength="300"></textarea></label>
+        <div id="titleSet" class="titleset">
+          <span>Size</span><button type="button" id="sizeDown" aria-label="Smaller title">−</button><output id="sizeNow">100 %</output><button type="button" id="sizeUp" aria-label="Larger title">+</button>
+          <span>Letter spacing</span><button type="button" id="spaceDown" aria-label="Tighter title">−</button><output id="spaceNow">0</output><button type="button" id="spaceUp" aria-label="Looser title">+</button>
+          <button type="button" id="titleAuto">Automatic</button>
+        </div>
         <label>Subtitle <span class="opt">optional</span> <input id="fSubtitle" maxlength="500"></label>
         <label>Author <input id="fAuthor" maxlength="200"></label>
         <label>Text columns

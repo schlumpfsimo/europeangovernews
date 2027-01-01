@@ -3,7 +3,7 @@
 // Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in both pages.
 const $ = id => document.getElementById(id);
 const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   // each page has only some of the controls
-const MAX_SIDE = 1800, QUALITY = .82, MAIL_LIMIT = 18e6;
+const MAX_SIDE = 1800, PRINT_SIDE = 3508,  QUALITY = .82, MAIL_LIMIT = 18e6;
 
 function h(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
 let sayTimer;
@@ -15,8 +15,8 @@ function say(text, bad){ clearTimeout(sayTimer); $('status').textContent = text;
 // photos: the ones not placed in the text; they go on collage pages
 // acquis: short things to share, collected from everyone on common pages
 const SECTIONS = ['State of the Union', 'Acquis Communautaire'];
-const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', blocks:[], columns:3, perPage:4, photos:[], acquis:[] });
-const SPECIALS = { coverPhoto:'Cover photo', grolschPhoto:'Grolsch of the month', musicPhoto:'United in Music', statPhoto:'quarterly', backPhoto:'ADVERTISMENT' };
+const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', titleSize:100, titleSpace:0, blocks:[], columns:3, perPage:4, photos:[], acquis:[] });
+const SPECIALS = { coverPhoto:'Cover photo', pagePhoto:'Full-page photo', grolschPhoto:'Grolsch of the month', musicPhoto:'United in Music', statPhoto:'quarterly', backPhoto:'ADVERTISMENT' };
 const eachSpecial = (o, fn) => Object.fromEntries(Object.keys(SPECIALS).map(k => [k, o[k] ? fn(o[k]) : null]));
 const newIssue = () => ({ no:'', date:'', imprint:'', birthdays:'', ...eachSpecial({}), editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
 let draft = newPart(), issue = newIssue();
@@ -30,7 +30,7 @@ function packPart(p){
   const photos = [], blocks = [];
   for (const f of p.photos) photos.push(packPhoto(f));
   for (const b of p.blocks) blocks.push(b.t === 'img' ? { t:'img', size:b.size, photo: packPhoto(b.f) } : { t:b.t, text:b.text });
-  return { section:p.section, title:p.title, subtitle:p.subtitle, author:p.author, columns:p.columns, perPage:p.perPage, blocks, photos, acquis: p.acquis.filter(a => a.title.trim() || a.text.trim()) };
+  return { section:p.section, title:p.title, subtitle:p.subtitle, author:p.author, titleSize:p.titleSize, titleSpace:p.titleSpace, columns:p.columns, perPage:p.perPage, blocks, photos, acquis: p.acquis.filter(a => a.title.trim() || a.text.trim()) };
 }
 // files come from other people: accept only what we know, as plain text and JPEG data
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -38,7 +38,7 @@ const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
 async function unpackPart(o){
   if (!o || typeof o !== 'object') throw new Error('not a contribution');
   const list = v => Array.isArray(v) ? v.slice(0, 5000) : [];
-  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), columns:int(o.columns, 1, 3, 3), perPage:int(o.perPage, 1, 9, 4) };
+  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), titleSize:int(o.titleSize, 40, 200, 100), titleSpace:int(o.titleSpace, -10, 20, 0), columns:int(o.columns, 1, 3, 3), perPage:int(o.perPage, 1, 9, 4) };
   for (const a of list(o.acquis)) if (a) p.acquis.push({ title:str(a.title, 300), text:str(a.text, 1e5) });
   if (!Array.isArray(o.blocks)){                       // first version of the format
     const old = []; for (const f of list(o.photos)) old.push({ ...await unpackPhoto(f), place:f.place, after:int(f.after, 0, 99999, 0) });
@@ -78,9 +78,9 @@ function toJpeg(canvas, quality){
 }
 
 // redrawing a photo keeps only its pixels: place, time and camera details are gone
-async function readPhoto(file){
+async function readPhoto(file, side = MAX_SIDE){
   const bmp = await createImageBitmap(file, { imageOrientation:'from-image' });
-  const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
@@ -140,22 +140,58 @@ function sheet(label){
   return { s, body };
 }
 const COLLECTED = Symbol('acquis');
-// the largest size at which a title keeps to three lines and no word sticks out
-function fit(el, max, min = 24, lines = 3){
-  const probe = h('div', 'sheet', h('div', 'body', el)); $('measure').append(probe);
-  for (let pt = max; pt >= min; pt -= 2){ el.style.fontSize = pt + 'pt'; if (el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().height <= pt * .92 * lines * 96 / 72 + 2) break; }
-  probe.remove(); return el;
+// ---- big titles
+// Optical alignment: a line is placed by the visible edge of its first letter, not by the letter's box. Round and
+// slanted letters then go a little past the edge, because they look inset otherwise. Values in parts of the type size.
+const OVERHANG = { ...Object.fromEntries([...'CGOQScdeoqgÇÖÓÔØœŒ'].map(c => [c, .014])), ...Object.fromEntries([...'TVWYvwyAXJ'].map(c => [c, .01])), ...Object.fromEntries([..."'\"«»„“”‘’"].map(c => [c, .05])) };
+const pen = document.createElement('canvas').getContext('2d');
+function edge(text){ pen.font = '900 200px "EGN Big"'; return pen.measureText(text[0]).actualBoundingBoxLeft / 200 - (OVERHANG[text[0]] || 0); }
+function wordWidths(words, space){                     // in parts of the type size
+  const box = h('div', 'sheet', ...words.map(w => h('span', 'word', w))); $('measure').append(box);
+  for (const e of box.children) e.style.letterSpacing = space + 'em';
+  const w = [...box.children].map(e => e.getBoundingClientRect().width / 200); box.remove(); return w;
 }
-const big = text => fit(h('h1', '', text), 66);
+// The lines are broken evenly, and the size is the largest that fits. Line breaks typed in the title are kept.
+function big(text, { max = 66, size = 100, space = 0, width = 181, lines = 3 } = {}){
+  const track = -.045 + space / 200, GAP = .34 + track, full = width / 25.4 * 72, fixed = text.trim().split(/\s*\n\s*/), el = h('h1');
+  const rows = fixed.map(l => { const words = l.split(/\s+/); return { words, w: wordWidths(words, track) }; });
+  const len = (w, a, b) => w.slice(a, b).reduce((x, y) => x + y, 0) + GAP * (b - a - 1);
+  const wrap = ({ words, w }, pt) => {                  // fewest lines, then the most even ones
+    const room = full / pt, n = words.length, best = [{ k:0, bad:0 }];
+    for (let b = 1; b <= n; b++) for (let a = 0; a < b; a++){
+      const l = len(w, a, b); if (l > room || !best[a]) continue;
+      const k = best[a].k + 1, bad = best[a].bad + (room - l) ** 2; if (!best[b] || k < best[b].k || (k === best[b].k && bad < best[b].bad)) best[b] = { k, bad, a };
+    }
+    if (!best[n]) return null;
+    const out = []; for (let b = n; b; b = best[b].a) out.unshift(words.slice(best[b].a, b).join(' ')); return out;
+  };
+  const set = pt => { const all = rows.map(x => wrap(x, pt)); return all.every(Boolean) ? all.flat() : null; };
+  const allowed = Math.max(lines, fixed.length); let pt = max, got;
+  for (; pt > 16; pt--){ got = set(pt); if (got && got.length <= allowed) break; }
+  if (size !== 100){ let p = Math.round(pt * size / 100), g = set(p); while (!g && p > 10) g = set(--p); if (g){ pt = p; got = g; } }
+  el.style.fontSize = pt + 'pt'; el.style.letterSpacing = track + 'em';
+  el.append(...(got || fixed).map(l => { const e = h('span', 'line', l); e.style.marginLeft = (l ? edge(l) : 0) + 'em'; return e; }));
+  return el;
+}
+const oneLine = t => t.trim().replace(/\s+/g, ' ');
 function lead(f){ const img = h('img'); img.src = f.url; img.alt = f.caption; const fig = h('figure', 'lead', img); if (f.caption) fig.append(h('figcaption', '', f.caption)); return fig; }
+const masthead = (text, options) => { const e = big(text, options); e.classList.add('mast'); return e; };
 function cover(){
   const s = h('div', 'sheet cover' + (issue.coverPhoto ? ' photo' : ''), circle(), h('div', 'tiny', h('p', '', inIssue(issue.no && 'Issue ' + issue.no)), h('p', '', issue.date), h('p', '', MOTTO)),
-    h('h1', 'mast', 'European Governews'), ...(issue.coverPhoto ? [lead(issue.coverPhoto)] : []), h('div', 'low', preamble(), h('div', '', produced(), h('p', '', ADDRESS))));
+    masthead('European\nGovernews', { max:110 }), ...(issue.coverPhoto ? [lead(issue.coverPhoto)] : []));
   $('measure').append(s); return s;
 }
+function photoPage(f){ const e = lead(f), s = h('div', 'sheet full' + (f.caption ? ' said' : ''), e); $('measure').append(s); return s; }
+// rows: [title, author, page]
+function contents(rows){
+  const { s, body } = sheet(''), list = h('div', 'toc', ...rows.map(([t, a, n]) => h('div', 'entry', h('span', 'pg', String(n)), h('div', '', h('strong', '', t), a && h('span', 'from', 'by ' + a)))));
+  body.append(h('div', 'head', big('In this issue')), list, h('div', 'info', preamble(), h('div', 'fine', produced(), h('p', 'lines', issue.imprint), h('p', '', ADDRESS))));
+  for (let pt = 21; pt > 9 && list.scrollHeight > list.clientHeight + 1; pt--) list.style.fontSize = pt + 'pt';
+  return s;
+}
 function back(){
-  const s = h('div', 'sheet back' + (issue.backPhoto ? ' photo' : ''), meta(), h('h1', 'mast', MOTTO), ...(issue.backPhoto ? [h('div', 'ad', h('p', '', 'ADVERTISMENT'), lead(issue.backPhoto))] : []),
-    h('div', 'low', preamble(), h('div', '', produced(), h('p', 'lines', issue.imprint), h('p', '', ADDRESS), h('p', '', issue.date))), foot());
+  const s = h('div', 'sheet back' + (issue.backPhoto ? ' photo' : ''), meta(), masthead('in distantia\nconcordia', { max: issue.backPhoto ? 62 : 92 }), ...(issue.backPhoto ? [h('div', 'ad', h('p', '', 'ADVERTISMENT'), lead(issue.backPhoto))] : []),
+    h('div', 'low', produced(), h('p', '', issue.date)), foot());
   $('measure').append(s); return s;
 }
 function figure(f, width){
@@ -167,6 +203,20 @@ function figure(f, width){
 // the rest of the text when a paragraph was split. Wide photos stand at the top or bottom of their page, as in a
 // newspaper: when one turns up, the page is filled again with room kept for it.
 const MM = 96 / 25.4;
+const rowsOf = el => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+// where to split a paragraph: at least two lines on either side (0 = do not split here)
+function tidy(el, t, lo, must){
+  el.textContent = t.join(''); const all = rowsOf(el); el.textContent = t.slice(0, lo).join('').trimEnd(); let kept = rowsOf(el);
+  if (must && all < 4) return lo;
+  const want = all - kept < 2 ? kept - 1 : kept;
+  if (want < 2) return must ? lo : 0;
+  while (lo > 1 && rowsOf(el) > want) el.textContent = t.slice(0, --lo).join('').trimEnd();
+  return lo;
+}
+function stretch(el){                                  // justify the last line only when it is nearly full anyway
+  const range = document.createRange(); range.setStart(el.firstChild, el.firstChild.length - 1); range.setEnd(el.firstChild, el.firstChild.length);
+  const b = el.getBoundingClientRect(); if (b.right - range.getBoundingClientRect().right < b.width * .2) el.classList.add('cut');
+}
 function fillColumns(items, { i, rest }, cols, taken){
   let k = 0;
   const fits = () => cols[k].scrollHeight <= cols[k].clientHeight + 1;
@@ -184,8 +234,10 @@ function fillColumns(items, { i, rest }, cols, taken){
         while (lo < hi - 1){ const m = (lo + hi) >> 1; el.textContent = t.slice(0, m).join(''); if (fits()) lo = m; else hi = m; }
         if (empty && col.full && !lo) lo = 1;
         if (lo > 6 || (lo && empty)){
+          lo = tidy(el, t, lo, empty && col.full);
+          if (!lo){ el.textContent = all; el.remove(); if (++k === cols.length) return { i, rest }; continue; }
           el.textContent = t.slice(0, lo).join('').trimEnd(); rest = t.slice(lo).join('').trimStart() || null;
-          if (rest) el.classList.add('cut'); else i++;
+          if (rest) stretch(el); else i++;
           if (++k === cols.length) return { i, rest };
           break;
         }
@@ -280,7 +332,7 @@ function partSheets(p){
   });
   if (!out.length && !p.photos.length && !p.title.trim() && p.acquis.some(a => a.title.trim() || a.text.trim())) return [];      // only something to share
   if (editorial && issue.grolschPhoto) out.push(...titled('Grolsch of the month', issue.grolschPhoto, colW));
-  const head = h('div', 'head', big(p.title.trim() || 'Title'));
+  const head = h('div', 'head', big(p.title.trim() || 'Title', { size:p.titleSize, space:p.titleSpace }));
   if (p.subtitle.trim()) head.append(h('p', 'sub', p.subtitle));
   if (p.author.trim()) head.append(h('p', 'by', 'by ' + p.author));
   const bare = !out.length && p.photos.length;      // photos only: the title goes on the first collage page
@@ -301,8 +353,11 @@ function acquisSheets(parts){
   return items.length ? pour(items, 3, COLLECTED, h('div', 'head', big(SECTIONS[1]))) : [];
 }
 function issueSheets(){
-  const e = issue.editorial, first = e.blocks.length || e.photos.length || issue.grolschPhoto ? partSheets(e) : [];
-  return [cover(), ...first, ...issue.parts.flatMap(p => partSheets(p)), ...acquisSheets(issue.parts), back()];
+  const e = issue.editorial, editorial = e.blocks.length || e.photos.length || issue.grolschPhoto ? partSheets(e) : [];
+  const open = [cover(), ...(issue.pagePhoto ? [photoPage(issue.pagePhoto)] : [])], shared = acquisSheets(issue.parts), rows = []; let n = open.length + 2;
+  const count = (title, author, sheets) => { if (sheets.length) rows.push([oneLine(title), author.trim(), n]); n += sheets.length; return sheets; };
+  const rest = [...count(e.title || 'Editorial', e.author, editorial), ...issue.parts.flatMap(p => { const own = partSheets(p); own.forEach(s => { s.part = p; }); return count(p.title || 'Title', p.author, own); }), ...count(SECTIONS[1], '', shared)];
+  editorial.forEach(s => { s.part = e; }); return [...open, contents(rows), ...rest, back()];
 }
 function render(){
   $('measure').replaceChildren();
@@ -469,20 +524,26 @@ function listAcquis(){
   }));
 }
 on('moreAcquis', 'click', () => { current()?.acquis.push({ title:'', text:'' }); listAcquis(); });
-function fill(){ const p = current(); $('form').hidden = !p; if (!p) return; for (const [id, key] of Object.entries(FIELDS)) if ($(id)) $(id).value = p[key]; openGap = -1; listStory(); listPhotos(); listAcquis(); }
+function fill(){ const p = current(); $('form').hidden = !p; if (!p) return; for (const [id, key] of Object.entries(FIELDS)) if ($(id)) $(id).value = p[key]; openGap = -1; listStory(); listPhotos(); listAcquis(); showTitleSet(); }
 function listParts(){
-  const row = (p, name, tools) => { const li = h('li', p === editing ? 'on' : '', h('strong', '', p.title || 'Untitled'), h('span', 'opt', name), h('div', 'tools', button('Edit', `Edit ${p.title}`, () => edit(p)), ...tools)); return li; };
+  const row = (p, name, tools) => { const li = h('li', p === editing ? 'on' : '', h('strong', '', oneLine(p.title) || 'Untitled'), h('span', 'opt', name), h('div', 'tools', button('Edit', `Edit ${p.title}`, () => edit(p)), ...tools)); return li; };
   const redo = () => { listParts(); later(); };
   $('parts').replaceChildren(row(issue.editorial, issue.editorial.author || 'by the editors', []), ...issue.parts.map((p, i) => row(p, p.author, [
     button('↑', `Move ${p.title} up`, () => { move(issue.parts, i, -1); redo(); }, !i), button('↓', `Move ${p.title} down`, () => { move(issue.parts, i, 1); redo(); }, i === issue.parts.length - 1),
     button('Remove', `Remove ${p.title}`, () => { if (!confirm(`Remove "${p.title || 'Untitled'}" from this issue?`)) return; issue.parts.splice(i, 1); if (editing === p) edit(null); redo(); })])));
 }
-function edit(p){ editing = p; $('formTitle').textContent = p === issue.editorial ? 'Edit the editorial' : 'Edit this contribution'; fill(); listParts(); if (p) $('form').scrollIntoView({ block:'start' }); }
+function edit(p){ editing = p; $('formTitle').textContent = p === issue.editorial ? 'Edit the editorial' : 'Edit this contribution'; fill(); listParts(); if (!p) return; $('form').scrollIntoView({ block:'start' });
+  const box = $('preview'), at = [...box.querySelectorAll('.sheet')].find(s => s.part === p); if (at) box.scrollTop += at.getBoundingClientRect().top - box.getBoundingClientRect().top - 16; }
 function show(){
   clearTimeout(timer); editing = null; say('');
   if (view === 'editor'){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; $('issueBirthdays').value = issue.birthdays; listSpecials(); listParts(); }
   fill(); render(); showSize();
 }
+function setTitle(key, step, low, high){ const p = current(); if (!p) return; p[key] = Math.min(high, Math.max(low, p[key] + step)); showTitleSet(); later(); }
+function showTitleSet(){ const p = current(); if (!p || !$('titleSet')) return; $('sizeNow').textContent = p.titleSize + ' %'; $('spaceNow').textContent = (p.titleSpace > 0 ? '+' : '') + p.titleSpace; }
+on('sizeDown', 'click', () => setTitle('titleSize', -5, 40, 200)); on('sizeUp', 'click', () => setTitle('titleSize', 5, 40, 200));
+on('spaceDown', 'click', () => setTitle('titleSpace', -1, -10, 20)); on('spaceUp', 'click', () => setTitle('titleSpace', 1, -10, 20));
+on('titleAuto', 'click', () => { const p = current(); if (!p) return; p.titleSize = 100; p.titleSpace = 0; p.title = oneLine(p.title); $('fTitle').value = p.title; showTitleSet(); later(); });
 on('formDone', 'click', () => edit(null));
 on('issueNo', 'input', () => { issue.no = $('issueNo').value; later(); });
 on('issueDate', 'input', () => { issue.date = $('issueDate').value; later(); });
@@ -492,7 +553,7 @@ on('issueImprint', 'input', () => { issue.imprint = $('issueImprint').value; lat
 function listSpecials(){
   $('specials').replaceChildren(...Object.entries(SPECIALS).map(([key, name]) => {
     const f = issue[key], input = h('input'); input.type = 'file'; input.accept = 'image/*';
-    picker(input, null, async ([file]) => { try { issue[key] = { ...await readPhoto(file), caption: f ? f.caption : '' }; say(''); } catch { say('This browser cannot read that photo. Save it as JPEG and try again.', true); } listSpecials(); later(); });
+    picker(input, null, async ([file]) => { try { issue[key] = { ...await readPhoto(file, PRINT_SIDE), caption: f ? f.caption : '' }; say(''); } catch { say('This browser cannot read that photo. Save it as JPEG and try again.', true); } listSpecials(); later(); });
     const box = h('div', '', h('label', 'btn', name + (f ? ': replace photo' : ': choose photo'), input));
     if (!f) return h('div', 'special', box);
     const img = h('img'); img.src = f.url; img.alt = '';
