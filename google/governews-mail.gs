@@ -16,18 +16,12 @@ var ZONE = 'Europe/Zurich';
 var DEADLINES = [['1/27', '2027-01-15'], ['2/27', '2027-03-19'], ['3/27', '2027-06-25'], ['4/27', '2027-09-24'], ['5/27', '2027-12-17']];
 var FIELDS = ['Name', 'Subject', 'Title', 'Strip', 'Text', 'Button', 'Link', 'Signature'];
 var SENT = ['Time', 'Email', 'Issue', 'To', 'Subject', 'Status'];
-var SIGN = 'Co-Editor European Governews\nEverything and Nothing Istitute';
+var SIGN = 'Co-Editors European Governews\nEverything and Nothing Istitute';
 
 var STARTERS = [
-  ['Call for contributions', 'European Governews {issue}: contributions until {short deadline}', 'European Governews {issue}', 'Deadline: {deadline}',
-    'Dear {first name}\n\nThe editorial board is collecting your contributions for the next edition.\n\nPlease send us:\n- your personal and professional updates\n- a title for your text\n- your ten best pictures, with captions\n- anything else you like: recipes, films, books, essays\n\n[button]\n\nLooking forward to hearing from you!',
-    'Write your contribution', SITE + 'submit/', SIGN],
-  ['Reminder', '{days left} left for European Governews {issue}', '{days left} left', 'Deadline: {deadline}',
-    'Dear {first name}\n\nWe have not received your contribution for European Governews {issue} yet. A few lines and a picture are enough.\n\n[button]\n\nIf you skip this edition, no problem. We look forward to the next one.',
-    'Write your contribution', SITE + 'submit/', SIGN],
-  ['New edition', 'European Governews {issue}', 'European Governews {issue}', '',
-    'Dear {first name}\n\nThe new edition is attached.\n\nThank you to everybody who contributed!',
-    '', '', SIGN]
+  ["Call for contributions", "European Governews {issue}: contributions until {short deadline}", "We are burning to know", "Deadline: {deadline}", "Dear {first name}\n\nThe editorial board is burning to know how life is treating you, scattered across the continent. Rumours have reached us. We would prefer to hear it from you.\n\nContributions for European Governews {issue} are welcome until {deadline}:\n- your updates, personal and professional (the line between the two is yours to draw)\n- a few pictures, with captions\n- a recipe, a film, a book or a complaint\n\n[button]\n\nNo paper has lower standards to get published.\n\nWith much love\nThe editorial team", "Write your contribution", "https://www.europeangovernews.org/submit/", SIGN],
+  ["Reminder", "{days left} left for European Governews {issue}", "One contribution is missing", "Deadline: {deadline}", "Dear {first name}\n\nIt has not escaped the editorial board that one contribution to European Governews {issue} is still missing. Discretion forbids us to say whose.\n\nThere are {days left} left. A few lines and a picture are enough, and nobody will ask how long it took you.\n\n[button]\n\nShould life be too full this time, we understand (and will draw our own conclusions).\n\nMissing you a little\nThe editorial team", "Write your contribution", "https://www.europeangovernews.org/submit/", SIGN],
+  ["New edition", "European Governews {issue}", "European Governews {issue}", "", "Citizens of the Union\n\nEuropean Governews {issue} has arrived. It is attached, and it is indiscreet.\n\nOur thanks go to everyone who contributed. Everyone else will have to live with what was written about them.\n\nEnjoy the read and keep your heads up!\n\nRatified,\nThe editorial team", "", "", SIGN]
 ];
 
 // ------------------------------------------------------------------ the sheet
@@ -37,6 +31,8 @@ function onOpen() {
 }
 
 function openWriter() {
+  // without the tab we start afresh, with all the texts that came with the script
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Emails')) PropertiesService.getDocumentProperties().deleteProperty('starters');
   tab_('Emails', FIELDS, []); tab_('Sent', SENT, []); starters_();
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(PAGE).setWidth(1180).setHeight(720), 'European Governews: write an email');
 }
