@@ -8,10 +8,17 @@
   <!-- connect-src and form-action 'none': the browser refuses to send texts or photos anywhere -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <title>European Governews: editors</title>
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="layout.css">
 </head>
 <body data-view="editor">
+  <form id="gate" class="gate" autocomplete="off">
+    <img src="../brand/egn-logo-one-colour-blue.svg" alt="European Governews">
+    <label for="word">Password</label>
+    <input id="word" type="password" inputmode="numeric" autocomplete="off" required>
+    <button type="submit">Open</button>
+  </form>
   <header class="top">
     <a class="brand" href="../">European Governews</a>
   </header>
@@ -99,6 +106,7 @@
     <div class="preview" id="preview" aria-label="Preview"></div>
   </main>
   <div id="measure" aria-hidden="true"></div>
+  <script src="gate.js"></script>
   <script src="layout.js"></script>
 </body>
 </html>
