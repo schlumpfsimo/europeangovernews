@@ -16,18 +16,12 @@ var ZONE = 'Europe/Zurich';
 var DEADLINES = [['1/27', '2027-01-15'], ['2/27', '2027-03-19'], ['3/27', '2027-06-25'], ['4/27', '2027-09-24'], ['5/27', '2027-12-17']];
 var FIELDS = ['Name', 'Subject', 'Title', 'Strip', 'Text', 'Button', 'Link', 'Signature'];
 var SENT = ['Time', 'Email', 'Issue', 'To', 'Subject', 'Status'];
-var SIGN = 'Co-Editor European Governews\nEverything and Nothing Istitute';
+var SIGN = 'Co-Editors European Governews\nEverything and Nothing Istitute';
 
 var STARTERS = [
-  ['Call for contributions', 'European Governews {issue}: contributions until {short deadline}', 'European Governews {issue}', 'Deadline: {deadline}',
-    'Dear {first name}\n\nThe editorial board is collecting your contributions for the next edition.\n\nPlease send us:\n- your personal and professional updates\n- a title for your text\n- your ten best pictures, with captions\n- anything else you like: recipes, films, books, essays\n\n[button]\n\nLooking forward to hearing from you!',
-    'Write your contribution', SITE + 'submit/', SIGN],
-  ['Reminder', '{days left} left for European Governews {issue}', '{days left} left', 'Deadline: {deadline}',
-    'Dear {first name}\n\nWe have not received your contribution for European Governews {issue} yet. A few lines and a picture are enough.\n\n[button]\n\nIf you skip this edition, no problem. We look forward to the next one.',
-    'Write your contribution', SITE + 'submit/', SIGN],
-  ['New edition', 'European Governews {issue}', 'European Governews {issue}', '',
-    'Dear {first name}\n\nThe new edition is attached.\n\nThank you to everybody who contributed!',
-    '', '', SIGN]
+  ["Call for contributions", "European Governews {issue}: contributions until {short deadline}", "We are burning to know", "Deadline: {deadline}", "Dear {first name}\n\nThe editorial board is burning to know how life is treating you, scattered across the continent. Rumours have reached us. We would prefer to hear it from you.\n\nContributions for European Governews {issue} are welcome until {deadline}:\n- your updates, personal and professional (the line between the two is yours to draw)\n- a few pictures, with captions\n- a recipe, a film, a book or a complaint\n\n[button]\n\nNo paper has lower standards to get published.\n\nWith much love\nThe editorial team", "Write your contribution", "https://www.europeangovernews.org/submit/", SIGN],
+  ["Reminder", "{days left} left for European Governews {issue}", "One contribution is missing", "Deadline: {deadline}", "Dear {first name}\n\nIt has not escaped the editorial board that one contribution to European Governews {issue} is still missing. Discretion forbids us to say whose.\n\nThere are {days left} left. A few lines and a picture are enough, and nobody will ask how long it took you.\n\n[button]\n\nShould life be too full this time, we understand (and will draw our own conclusions).\n\nMissing you a little\nThe editorial team", "Write your contribution", "https://www.europeangovernews.org/submit/", SIGN],
+  ["New edition", "European Governews {issue}", "European Governews {issue}", "", "Citizens of the Union\n\nEuropean Governews {issue} has arrived. It is attached, and it is indiscreet.\n\nOur thanks go to everyone who contributed. Everyone else will have to live with what was written about them.\n\nEnjoy the read and keep your heads up!\n\nRatified,\nThe editorial team", "", "", SIGN]
 ];
 
 // ------------------------------------------------------------------ the sheet
@@ -37,7 +31,9 @@ function onOpen() {
 }
 
 function openWriter() {
-  tab_('Emails', FIELDS, STARTERS); tab_('Sent', SENT, []);
+  // without the tab we start afresh, with all the texts that came with the script
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Emails')) PropertiesService.getDocumentProperties().deleteProperty('starters');
+  tab_('Emails', FIELDS, []); tab_('Sent', SENT, []); starters_();
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(PAGE).setWidth(1180).setHeight(720), 'European Governews: write an email');
 }
 
@@ -50,6 +46,16 @@ function tab_(name, head, rows) {
   sh.getRange(1, 1, rows.length + 1, head.length).setValues([head].concat(rows));
   sh.setFrozenRows(1);
   return sh;
+}
+
+/** Adds the texts that came with the script, each only once: a text you deleted does not come back. */
+function starters_() {
+  var store = PropertiesService.getDocumentProperties(), known = JSON.parse(store.getProperty('starters') || '[]');
+  var have = known.concat(rows_('Emails').map(function (l) { return l.Name; })), fresh = STARTERS.filter(function (l) { return have.indexOf(l[0]) < 0; });
+  if (!fresh.length) return;
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Emails');
+  sh.getRange(sh.getLastRow() + 1, 1, fresh.length, FIELDS.length).setNumberFormat('@').setValues(fresh);
+  store.setProperty('starters', JSON.stringify(known.concat(STARTERS.map(function (l) { return l[0]; }))));
 }
 
 function rows_(name) {
@@ -78,11 +84,15 @@ function people_() {
 
 // ------------------------------------------------------------------ called by the window
 
+function next_() {
+  var today = Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd');
+  return DEADLINES.filter(function (d) { return d[1] >= today; })[0] || DEADLINES[DEADLINES.length - 1];
+}
+
 function start() {
-  var p = people_(), today = Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd');
-  var next = DEADLINES.filter(function (d) { return d[1] >= today; })[0] || DEADLINES[DEADLINES.length - 1];
+  var p = people_();
   return { letters: rows_('Emails').filter(function (l) { return l.Name; }), people: p.people, columns: p.columns,
-    issues: DEADLINES.map(function (d) { return d[0]; }), issue: next[0], right: account_() === ACCOUNT, account: account_(), quota: MailApp.getRemainingDailyQuota() };
+    issues: DEADLINES.map(function (d) { return d[0]; }), issue: next_()[0], sign: SIGN, right: account_() === ACCOUNT, account: account_(), quota: MailApp.getRemainingDailyQuota() };
 }
 
 function preview(l, issue, person) { var m = compose_(l, issue, person || {}); return { subject: m.subject, html: m.html, unknown: m.unknown }; }
@@ -108,7 +118,7 @@ function send(form) {
     var had = {}, log = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Sent'), out = { sent: 0, skipped: 0, failed: [] };
     rows_('Sent').forEach(function (r) { if (r.Status === 'sent') had[r.To.toLowerCase() + '|' + r.Email + '|' + r.Issue] = true; });
     var bad = compose_(l, d.issue, list[0] || {}).unknown;
-    if (bad.length) throw new Error('Nothing was sent. Unknown placeholder: ' + bad.join(', '));
+    if (bad.length) throw new Error('Nothing was sent. Not understood: ' + bad.join(', '));
     if (!d.test && MailApp.getRemainingDailyQuota() < list.length) throw new Error('Nothing was sent. Google allows only ' + MailApp.getRemainingDailyQuota() + ' more emails today.');
     list.forEach(function (p) {
       if (!d.test && had[p.to.toLowerCase() + '|' + l.Name + '|' + d.issue]) { out.skipped++; return; }
@@ -129,12 +139,14 @@ function account_() { return Session.getEffectiveUser().getEmail().toLowerCase()
 function esc_(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
 function compose_(l, issue, person) {
-  var iso = (DEADLINES.filter(function (d) { return d[0] === issue; })[0] || DEADLINES[0])[1], at = new Date(iso + 'T12:00:00Z');
+  // without an issue there is no {issue}, and the dates are those of the next deadline
+  var iso = (DEADLINES.filter(function (d) { return d[0] === issue; })[0] || next_())[1], at = new Date(iso + 'T12:00:00Z');
   var today = new Date(Utilities.formatDate(new Date(), ZONE, 'yyyy-MM-dd') + 'T12:00:00Z'), n = Math.max(0, Math.round((at - today) / 864e5));
   var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var short = at.getUTCDate() + ' ' + months[at.getUTCMonth()], unknown = [];
-  var values = { 'first name': String(person.name || '').trim().split(/\s+/)[0] || 'author', issue: issue, 'short deadline': short,
+  var values = { 'first name': String(person.name || '').trim().split(/\s+/)[0] || 'author', 'short deadline': short,
     deadline: days[at.getUTCDay()] + ', ' + short + ' ' + at.getUTCFullYear(), 'days left': n + (n === 1 ? ' day' : ' days') };
+  if (issue) values.issue = issue;
   var fill = function (s) { return String(s || '').replace(/\r/g, '').replace(/\{([^{}\n]+)\}/g, function (x, k) { k = k.trim().toLowerCase(); if (k in values) return values[k]; if (unknown.indexOf(x) < 0) unknown.push(x); return x; }).trim(); };
   var f = {}; FIELDS.forEach(function (k) { f[k] = fill(l[k]); });
   f.Subject = f.Subject.replace(/\s+/g, ' ');
@@ -144,11 +156,20 @@ function compose_(l, issue, person) {
     return esc_(s).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>')
       .replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, function (u) { return '<a href="' + u + '" style="color:' + blue + '">' + u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') + '</a>'; });
   };
-  var hasButton = f.Button && /^(https?:\/\/|mailto:)\S+$/.test(f.Link);
-  var button = hasButton ? '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 24px"><tr><td bgcolor="' + blue + '" style="background:' + blue + '"><a href="' + esc_(f.Link) +
-    '" style="display:inline-block;padding:15px 26px;font-family:' + sans + ';font-size:17px;font-weight:bold;color:#ffffff;text-decoration:none">' + esc_(f.Button) + '</a></td></tr></table>' : '';
-  var body = f.Text;
-  if (button && !/^\[button\]$/mi.test(body)) body += '\n\n[button]';
+  // a link is an address, or "reply: some words", which opens an email to us with these words as subject
+  var target = function (t) {
+    var m = String(t || '').trim().match(/^reply:\s*(.+)$/i);
+    return m ? 'mailto:' + ACCOUNT + '?subject=' + encodeURIComponent(m[1]) + '&body=' + encodeURIComponent(m[1] + '.') : /^(https?:\/\/|mailto:)\S+$/.test(String(t || '').trim()) ? t.trim() : '';
+  };
+  var main = f.Button && target(f.Link), buttons = 0;
+  var button = function (words, url) {                  // the first is filled, further ones have a frame
+    var full = !buttons++, back = full ? blue : '#ffffff';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 24px"><tr><td bgcolor="' + back + '" style="background:' + back + ';border:3px solid ' + blue + '"><a href="' + esc_(url) +
+      '" style="display:inline-block;padding:12px 23px;font-family:' + sans + ';font-size:17px;font-weight:bold;color:' + (full ? '#ffffff' : blue) + ';text-decoration:none">' + esc_(words) + '</a></td></tr></table>';
+  };
+  var body = f.Text, inText = /^\[button:([^|\]]+)\|([^\]]+)\]$/i;
+  if (main && !/^\[button\]$/mi.test(body)) body += '\n\n[button]';
+  var find = function (z) { var m = z.match(inText); return /^\[button\]$/i.test(z) ? { words: f.Button, url: main } : m ? { words: m[1].trim(), url: target(m[2]) } : null; };
   var html = '', text = [], items = [];
   var closeText = function () { if (text.length) html += '<p style="margin:0 0 18px">' + text.map(inline).join('<br>') + '</p>'; text = []; };
   var closeList = function () {
@@ -162,7 +183,12 @@ function compose_(l, issue, person) {
     var item = z.match(/^[-*•]\s+(.+)$/);
     if (item) { if (text.length) { html += '<p style="margin:0 0 8px">' + text.map(inline).join('<br>') + '</p>'; text = []; } items.push(item[1]); }
     else if (!z) closeText();                            // an empty line between two points does not end the list
-    else { closeList(); if (/^\[button\]$/i.test(z)) { closeText(); html += button; } else text.push(z); }
+    else {
+      closeList(); var b = find(z);
+      if (!b) { text.push(z); return; }
+      closeText();
+      if (b.url) html += button(b.words, b.url); else if (b.words && unknown.indexOf(z) < 0) unknown.push(z);
+    }
   });
   closeText(); closeList();
   var sign = f.Signature ? '<div style="padding-top:18px;border-top:1px solid #d9dde6;font-family:' + sans + ';font-size:14px;line-height:21px;color:#444444">' + f.Signature.split('\n').map(inline).join('<br>') + '</div>' : '';
@@ -174,7 +200,7 @@ function compose_(l, issue, person) {
     (f.Strip ? '<tr><td bgcolor="' + blue + '" style="background:' + blue + ';padding:15px 32px;font-family:' + sans + ';font-size:19px;line-height:26px;font-weight:bold;color:#ffffff">' + esc_(f.Strip) + '</td></tr>' : '') +
     '<tr><td style="padding:30px 32px 30px;font-family:' + serif + ';font-size:18px;line-height:27px;color:#111111">' + html + sign + '</td></tr>' +
     '</table></td></tr></table></body></html>';
-  var plain = [f.Title, f.Strip, body.replace(/^\[button\]$/gmi, hasButton ? f.Button + ':\n' + f.Link : '').replace(/\*([^*\n]+)\*/g, '$1'), f.Signature].filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n');
+  var plain = [f.Title, f.Strip, body.split('\n').map(function (z) { var b = find(z.trim()); return !b ? z : !b.url ? '' : /^mailto:/.test(b.url) ? b.words + ': reply to this email' : b.words + ':\n' + b.url; }).join('\n').replace(/\*([^*\n]+)\*/g, '$1'), f.Signature].filter(Boolean).join('\n\n').replace(/\n{3,}/g, '\n\n');
   return { subject: f.Subject, html: page, text: plain, unknown: unknown };
 }
 
@@ -194,10 +220,10 @@ textarea{resize:vertical} .two{display:grid;grid-template-columns:1fr 1fr;gap:10
 <label>Title <input id="Title"></label>
 <label>Blue strip <input id="Strip"></label>
 <label>Text <textarea id="Text" rows="13"></textarea></label>
-<p class="hint">Empty line = new paragraph. "- " at the start = list. *bold*. [button] on its own line = the button stands there.<br>Filled in for you: {first name} {issue} {deadline} {short deadline} {days left}</p>
+<p class="hint">Empty line = new paragraph. "- " at the start = list. *bold*. [button] on its own line = the button stands there. Another button: [button: Words | https://...]<br>A link can also be "reply: I am in". It opens an email to us with that subject.<br>Filled in for you: {first name} {issue} {deadline} {short deadline} {days left}. Without an issue, the dates are those of the next deadline.</p>
 <div class="two"><label>Button <input id="Button"></label><label>Link <input id="Link"></label></div>
 <label>Signature <textarea id="Signature" rows="4"></textarea></label>
-<div class="row"><button id="save">Save text</button></div>
+<div class="row"><button id="save">Save text</button><button id="fresh">New email</button></div>
 <h2>Who gets it</h2><div class="row"><button id="all">Everybody</button><button id="missing">Not contributed yet</button><button id="none">Nobody</button></div><div id="who"></div>
 <form id="form"><input type="hidden" name="data" id="data"><label>Attachment (up to 18 MB) <input type="file" name="file" id="file"></label></form>
 <div id="msg" role="status"></div><div class="row"><button id="test">Send test to us</button><button id="go" class="go">Send</button></div>
@@ -209,21 +235,22 @@ function letter(){var l={};F.forEach(function(f){l[f]=$(f).value});return l}
 function lock(b){busy=b;['save','test','go'].forEach(function(i){$(i).disabled=b});if(!b)count()}
 function chosen(){return [].filter.call($('who').querySelectorAll('input'),function(i){return i.checked}).map(function(i){return S.people[i.value]})}
 function count(){var n=chosen().length;$('go').textContent='Send to '+n+(n===1?' person':' people');$('go').disabled=busy||!n||!S.right;$('test').disabled=busy||!S.right}
-function show(){clearTimeout(timer);timer=setTimeout(function(){var t=++turn;call('preview',[letter(),$('issue').value,chosen()[0]||S.people[0]],function(m){if(t!==turn)return;$('subject').textContent='Subject: '+m.subject;$('view').srcdoc=m.html;if(m.unknown.length)say('Unknown placeholder: '+m.unknown.join(', '),true);else if(/^Unknown/.test($('msg').textContent))say('')})},500)}
+function show(){clearTimeout(timer);timer=setTimeout(function(){var t=++turn;call('preview',[letter(),$('issue').value,chosen()[0]||S.people[0]],function(m){if(t!==turn)return;$('subject').textContent='Subject: '+m.subject;$('view').srcdoc=m.html;if(m.unknown.length)say('Not understood: '+m.unknown.join(', '),true);else if(/^Not understood/.test($('msg').textContent))say('')})},500)}
 function fillPick(n){$('pick').replaceChildren.apply($('pick'),S.letters.map(function(l,i){return new Option(l.Name,i)}));$('pick').value=n}
-function load(){var l=S.letters[$('pick').value]||{};F.forEach(function(f){$(f).value=l[f]||''});show()}
+function load(){var l=S.letters[$('pick').value]||{};F.forEach(function(f){$(f).value=l[f]||''});var uses=F.some(function(f){return /[{]\\s*issue\\s*[}]/i.test(l[f]||'')});if(!uses)$('issue').value='';else if(!$('issue').value)$('issue').value=S.issue;show()}
 function tick(f){[].forEach.call($('who').querySelectorAll('input'),function(i){i.checked=f(S.people[i.value])});count();show()}
-function check(l){if($('file').files[0]&&$('file').files[0].size>18e6)return 'The attachment is too large for an email. Export a smaller PDF.';if(!l.Subject.trim()||!l.Text.trim())return 'Subject and text are needed.';if(l.Button.trim()&&!/^(https?:[/][/]|mailto:)/.test(l.Link.trim()))return 'The button needs a link that starts with https://';if(!l.Name.trim())return 'Give the email a name first.';return ''}
-function post(test){var l=letter(),bad=check(l),to=chosen();if(bad)return say(bad,true);if(!test&&!confirm('Send "'+l.Name+'" for issue '+$('issue').value+' to '+to.length+(to.length===1?' person':' people')+'?\\n\\n'+to.map(function(p){return p.name||p.to}).join(', ')+($('file').files[0]?'\\n\\nAttachment: '+$('file').files[0].name:'\\n\\nNo attachment.')))return;
+function check(l){if($('file').files[0]&&$('file').files[0].size>18e6)return 'The attachment is too large for an email. Export a smaller PDF.';if(!l.Subject.trim()||!l.Text.trim())return 'Subject and text are needed.';if(l.Button.trim()&&!/^(https?:[/][/]|mailto:|reply:)/i.test(l.Link.trim()))return 'The button needs a link that starts with https:// or reply:';if(!l.Name.trim())return 'Give the email a name first.';return ''}
+function post(test){var l=letter(),bad=check(l),to=chosen();if(bad)return say(bad,true);if(!test&&!confirm('Send "'+l.Name+'"'+($('issue').value?' for issue '+$('issue').value:'')+' to '+to.length+(to.length===1?' person':' people')+'?\\n\\n'+to.map(function(p){return p.name||p.to}).join(', ')+($('file').files[0]?'\\n\\nAttachment: '+$('file').files[0].name:'\\n\\nNo attachment.')))return;
 $('data').value=JSON.stringify({letter:l,issue:$('issue').value,to:to.map(function(p){return p.to}),test:test});lock(true);say('Sending. Keep this window open.');
-call('send',[$('form')],function(r){lock(false);say((test?'Test sent to '+S.account+'.':r.sent+' sent.')+(r.skipped?' '+r.skipped+' skipped, they already got this email for this issue.':'')+(r.failed.length?' Failed: '+r.failed.join(', '):''),r.failed.length>0)})}
+call('send',[$('form')],function(r){lock(false);say((test?'Test sent to '+S.account+'.':r.sent+' sent.')+(r.skipped?' '+r.skipped+' skipped, they already got this email. To send it again, give it a new name.':'')+(r.failed.length?' Failed: '+r.failed.join(', '):''),r.failed.length>0)})}
 $('form').onsubmit=function(){return false};
-call('start',[],function(s){S=s;fillPick(0);s.issues.forEach(function(i){$('issue').add(new Option(i,i))});$('issue').value=s.issue;
+call('start',[],function(s){S=s;fillPick(0);$('issue').add(new Option('No issue',''));s.issues.forEach(function(i){$('issue').add(new Option(i,i))});$('issue').value=s.issue;
 s.people.forEach(function(p,i){var l=document.createElement('label'),c=document.createElement('input'),m=document.createElement('small');c.type='checkbox';c.value=i;c.checked=true;c.onchange=function(){count();show()};m.textContent=p.name?' '+p.to:' no name in the list, will be called "author"';l.append(c,p.name||p.to,m);$('who').append(l)});
 load();count();if(!s.right)say('You can write here, but not send: you are signed in as '+s.account+'. Sign in with the European Governews account.',true)});
 $('pick').onchange=load;$('issue').onchange=show;F.forEach(function(f){$(f).oninput=show});
 $('all').onclick=function(){tick(function(){return true})};$('none').onclick=function(){tick(function(){return false})};
-$('missing').onclick=function(){var i=$('issue').value;if(S.columns.indexOf(i)<0)return say('The contact list has no column '+i+' yet. Add one in the first row and put an x for everybody who sent something.',true);say('');tick(function(p){return p.sent.indexOf(i)<0})};
+$('missing').onclick=function(){var i=$('issue').value;if(!i)return say('Choose an issue first.',true);if(S.columns.indexOf(i)<0)return say('The contact list has no column '+i+' yet. Add one in the first row and put an x for everybody who sent something.',true);say('');tick(function(p){return p.sent.indexOf(i)<0})};
+$('fresh').onclick=function(){$('pick').selectedIndex=-1;F.forEach(function(f){$(f).value=''});$('Text').value='Dear {first name}\\n\\n';$('Signature').value=S.sign;$('issue').value='';say('');show();$('Name').focus()};
 $('save').onclick=function(){lock(true);var l=letter();call('saveLetter',[l],function(r){S.letters=r;fillPick(r.map(function(x){return x.Name}).indexOf(l.Name));lock(false);say('Saved.')})};
 $('test').onclick=function(){post(true)};$('go').onclick=function(){post(false)};
 </script></body></html>`;
