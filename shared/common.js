@@ -1,5 +1,5 @@
 'use strict';
-// Shared by index.html (the form for contributors) and editors.html (not linked from anywhere).
+// Shared by submit/ (the form for contributors) and editors/ (not linked from anywhere).
 // Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in both pages.
 const $ = id => document.getElementById(id);
 const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   
