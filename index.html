@@ -38,12 +38,6 @@
       <svg class="sky" id="sky" viewBox="0 0 240 208" aria-hidden="true"></svg>
     </section>
 
-    <section class="continue" id="continue">
-      <p>European Governews has been poured into a new form for the coming year. We are collecting all news from October until now. Are you still in?</p>
-      <a id="goOn">I want to continue European Governews</a>
-      <p class="how">This opens an email to us, you only have to send it. If nothing opens, <a href="#contact">write to us</a>.</p>
-    </section>
-
     <section class="deadlines" id="deadlines">
       <h2>Contribution deadlines</h2>
       <ol>
@@ -91,6 +85,12 @@
       <p><strong>European Governews</strong> is produced and distributed by the <strong>Everything and Nothing Istitute Publishing Division</strong></p>
     </section>
   </main>
+  <dialog class="continue" id="continue" aria-labelledby="goOn" tabindex="-1" autofocus>
+    <button type="button" id="later" aria-label="Close">×</button>
+    <p>European Governews has been poured into a new form for the coming year. We are collecting all news from October until now. Are you still in?</p>
+    <a id="goOn">I want to continue European Governews</a>
+    <p class="how">This opens an email to us, you only have to send it. If nothing opens, write to <a id="write">us</a>.</p>
+  </dialog>
   <script src="site.js"></script>
 </body>
 </html>

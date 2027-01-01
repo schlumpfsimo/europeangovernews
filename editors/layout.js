@@ -378,7 +378,7 @@ function listStory(){
   $('story').replaceChildren(...(p.blocks.length ? p.blocks.flatMap((b, i) => [gap(i), blockTarget(b.t === 'img' ? photoBlock(b, i) : textBlock(b, i), i)]).concat(gap(p.blocks.length)) : []));
   $('story').querySelectorAll('textarea').forEach(grow);
 }
-const placeText = text => { const list = paragraphs(text); if (list.length){ $('fPaste').value = ''; change(p => { p.blocks.push(...list.map(t => ({ t:'p', text:t }))); }); } };
+const placeText = text => { const list = textBlocks(text); if (list.length){ $('fPaste').value = ''; change(p => { p.blocks.push(...list); }); } };
 on('fPaste', 'paste', e => { const t = e.clipboardData.getData('text/plain'); if (t.trim()){ e.preventDefault(); placeText($('fPaste').value + t); } });
 on('usePaste', 'click', () => placeText($('fPaste').value));
 on('clearText', 'click', () => { if (confirm('Remove the whole text? Photos in it move to the collage.')) change(p => { p.photos.push(...p.blocks.filter(b => b.f).map(b => b.f)); p.blocks = []; }); });

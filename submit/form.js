@@ -38,7 +38,7 @@ function photos(p){
 }
 function drawReport(){
   const p = entry.report;
-  $('reportFields').replaceChildren(h('div', 'fields', field(REPORT.title, 'optional', 'input', p, 'title'), field('Subtitle', 'optional', 'input', p, 'subtitle'), field(REPORT.text, 'plain text, an empty line starts a new paragraph', 'textarea', p, 'text', 14), photos(p)));
+  $('reportFields').replaceChildren(h('div', 'fields', field(REPORT.title, 'optional', 'input', p, 'title'), field(REPORT.text, 'start a line with * to make it a subtitle', 'textarea', p, 'text', 14), photos(p)));
 }
 function drawPages(){
   $('pageList').replaceChildren(...entry.pages.map((p, i) => {
@@ -66,16 +66,17 @@ function sum(){
   $('size').textContent = b > MAIL_LIMIT ? `It is now about ${Math.round(b / 1e6)} MB, which may be too large for email. Please remove some photos.` : b > 1e5 ? `It is now about ${(b / 1e6).toFixed(1)} MB.` : '';
 }
 function pack(){
-  const part = p => packPart({ ...newPart(), section:p.section, title:p.title, subtitle:p.subtitle, side:p.side, author:entry.author, blocks:paragraphs(p.text).map(text => ({ t:'p', text })), photos:p.photos });
+  const part = p => packPart({ ...newPart(), section:p.section, title:p.title, side:p.side, author:entry.author, blocks:textBlocks(p.text), photos:p.photos });
   const parts = [entry.report, ...entry.pages].filter(filled).map(part), acquis = given().map(([title, text]) => ({ title, text }));
   if (acquis.length){ if (!parts.length) parts.push(packPart({ ...newPart(), author:entry.author })); parts[0].acquis = acquis; }
   return { format:'egn-contribution', version:3, author:entry.author, parts };
 }
+const withSubtitle = (s, text) => s.trim() ? `*${oneLine(s)}\n\n${text}` : text;      // from when the subtitle had its own box
 async function unpack(o){                              // also files and drafts from before the form
   const e = newEntry(); let report = false;
   for (const p of await unpackFile(o)){
     e.author ||= p.author; for (const a of p.acquis) e.answers[a.title || 'Common Market'] = a.text;
-    const q = { ...newPage(p.section), title:oneLine(p.title), subtitle:p.subtitle, side:p.side, text:p.blocks.filter(b => b.t !== 'img').map(b => b.text).join('\n\n'), photos:[...p.blocks.filter(b => b.t === 'img').map(b => b.f), ...p.photos] };
+    const q = { ...newPage(p.section), title:oneLine(p.title), side:p.side, text:withSubtitle(p.subtitle, p.blocks.filter(b => b.t !== 'img').map(b => b.t === 'h' ? '*' + oneLine(b.text) : b.text).join('\n\n')), photos:[...p.blocks.filter(b => b.t === 'img').map(b => b.f), ...p.photos] };
     if (!filled(q)) continue;
     if (!isExtra(p) && !report){ e.report = q; report = true; } else e.pages.push(isExtra(p) ? q : { ...q, section:'Travel' });
   }
@@ -134,7 +135,7 @@ on('clear', 'click', async () => { if (!confirm('Delete everything you wrote her
 (async () => {
   const e = await store('readonly', s => s.get('entry')), old = e ? null : await store('readonly', s => s.get('draft'));
   try {
-    if (e) entry = { ...newEntry(), ...e, report:{ ...e.report, photos:e.report.photos.map(withUrl) }, pages:e.pages.map(p => ({ ...p, photos:p.photos.map(withUrl) })) };
+    if (e) entry = { ...newEntry(), ...e, report:{ ...e.report, subtitle:'', text:withSubtitle(e.report.subtitle || '', e.report.text), photos:e.report.photos.map(withUrl) }, pages:e.pages.map(p => ({ ...p, photos:p.photos.map(withUrl) })) };
     else if (old) entry = await unpack(packPart(wake(await freshen(old))));
   } catch { say('Your last draft could not be read.', true); }
   draw();
