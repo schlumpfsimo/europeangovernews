@@ -6,10 +6,11 @@ const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   // each page h
 const MAX_SIDE = 1800, QUALITY = .82, MAIL_LIMIT = 18e6;
 
 function h(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
-function say(text, bad){ $('status').textContent = text; $('status').classList.toggle('bad', !!bad); }
+let sayTimer;
+function say(text, bad){ clearTimeout(sayTimer); $('status').textContent = text; $('status').classList.toggle('bad', !!bad); if (!text.endsWith('…')) sayTimer = setTimeout(() => { $('status').textContent = ''; }, bad ? 12000 : 6000); }
 
 // ---------------------------------------------------------------- data
-// photo:  { blob, url, w, h, caption }
+// photo:  { data: JPEG as a data URL, url, w, h, caption }
 // block:  { t:'p' | 'h', text }  or  { t:'img', f: photo, size: columns it spans }
 // photos: the ones not placed in the text; they go on collage pages
 // acquis: short things to share, collected from everyone on common pages
@@ -22,11 +23,11 @@ let editing = null;                                   // the part open on the ed
 const current = () => view === 'contribute' ? draft : editing;
 
 const toBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-const packPhoto = async f => f && { caption:f.caption, data: await toBase64(f.blob) };
-async function packPart(p){
+const packPhoto = f => f && { caption:f.caption, data:f.data };
+function packPart(p){
   const photos = [], blocks = [];
-  for (const f of p.photos) photos.push(await packPhoto(f));
-  for (const b of p.blocks) blocks.push(b.t === 'img' ? { t:'img', size:b.size, photo: await packPhoto(b.f) } : { t:b.t, text:b.text });
+  for (const f of p.photos) photos.push(packPhoto(f));
+  for (const b of p.blocks) blocks.push(b.t === 'img' ? { t:'img', size:b.size, photo: packPhoto(b.f) } : { t:b.t, text:b.text });
   return { section:p.section, title:p.title, subtitle:p.subtitle, author:p.author, columns:p.columns, perPage:p.perPage, blocks, photos, acquis: p.acquis.filter(a => a.title.trim() || a.text.trim()) };
 }
 // files come from other people: accept only what we know, as plain text and JPEG data
@@ -59,19 +60,19 @@ function fromOld({ text, photos, ...p }){
 async function unpackPhoto(f){
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(f && f.data);
     if (!m) throw new Error('unreadable photo');
-    const blob = fromBase64(m[1]);
+    const blob = toBlob(m[0]);
     const bmp = await createImageBitmap(blob);        // also proves that it really is a picture
-    const out = photo(blob, bmp.width, bmp.height, str(f.caption, 1000));
+    const out = photo(m[0], bmp.width, bmp.height, str(f.caption, 1000));
     bmp.close();
     return out;
 }
-function photo(blob, w, h, caption = ''){ return { blob, url: URL.createObjectURL(blob), w, h, caption }; }
+function photo(data, w, h, caption = ''){ return { data, url: URL.createObjectURL(toBlob(data)), w, h, caption }; }
 
-const fromBase64 = b64 => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type:'image/jpeg' });
+const JPEG = 'data:image/jpeg;base64,', toBlob = data => new Blob([Uint8Array.from(atob(data.slice(JPEG.length)), c => c.charCodeAt(0))], { type:'image/jpeg' });
 // not toBlob: the browser may drop a canvas, and with it the photo, before toBlob answers
 function toJpeg(canvas, quality){
-  const d = canvas.toDataURL('image/jpeg', quality); if (!d.startsWith('data:image/jpeg;base64,')) throw new Error('unreadable');
-  return fromBase64(d.slice(23));
+  const d = canvas.toDataURL('image/jpeg', quality); if (!d.startsWith(JPEG)) throw new Error('unreadable');
+  return d;
 }
 
 // redrawing a photo keeps only its pixels: place, time and camera details are gone
@@ -91,7 +92,9 @@ async function store(mode, fn){
   return new Promise(ok => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => { say('The draft could not be kept in this browser. Save it as a file.', true); ok(); }; });
 }
 const noUrl = f => { if (!f) return null; const { url, ...rest } = f; return rest; };
-const withUrl = f => f ? { ...f, url: URL.createObjectURL(f.blob) } : null;
+const withUrl = f => f ? { ...f, url: URL.createObjectURL(toBlob(f.data)) } : null;
+// drafts from before kept photos as blobs
+async function freshen(p){ for (const f of [...p.photos, ...(p.blocks || []).map(b => b.f)]) if (f && !f.data) f.data = await toBase64(f.blob), delete f.blob; return p; }
 const bare = p => ({ ...p, photos: p.photos.map(noUrl), blocks: p.blocks.map(b => b.t === 'img' ? { ...b, f: noUrl(b.f) } : b) });
 const keep = () => view === 'contribute'
   ? store('readwrite', s => s.put(bare(draft), 'draft'))
@@ -251,7 +254,7 @@ function partSheets(p, opening){
     const fw = Math.min(w, (span > 1 ? 135 : 110) * ratio);
     return { ref:b, wide: span > 1 && span, make: () => { const f = figure(b.f, fw); f.style.width = fw + 'mm'; return f; } };
   });
-  if (!out.length && !p.photos.length && !p.title.trim() && p.acquis.length && !opening) return [];      // only something to share
+  if (!out.length && !p.photos.length && !p.title.trim() && p.acquis.some(a => a.title.trim() || a.text.trim()) && !opening) return [];      // only something to share
   const head = h('div', 'head', h('h1', '', p.title || 'Title'));
   if (p.subtitle) head.append(h('p', 'sub', p.subtitle));
   if (p.author) head.append(h('p', 'by', 'by ' + p.author));
@@ -281,7 +284,7 @@ let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => {
 const now = () => { clearTimeout(timer); render(); };
 function showSize(){
   if (view === 'editor') return;
-  const b = [...draft.photos, ...draft.blocks.filter(x => x.f).map(x => x.f)].reduce((a, f) => a + f.blob.size * 4 / 3, 0);
+  const b = [...draft.photos, ...draft.blocks.filter(x => x.f).map(x => x.f)].reduce((a, f) => a + f.data.length, 0);
   $('size').textContent = b > MAIL_LIMIT ? `It is now about ${Math.round(b / 1e6)} MB, which may be too large for email. Remove some photos or split it into two files.` : b > 1e5 ? `It is now about ${(b / 1e6).toFixed(1)} MB.` : '';
 }
 
@@ -476,7 +479,7 @@ function picker(input, drop, fn){
 }
 for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault());   // a missed drop must not leave the page
 function download(obj, name){
-  const a = h('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type:'application/json' })); a.download = name; a.click();
+  const a = h('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type:'application/json' })); a.download = name; a.hidden = true; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 const safeName = s => s.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50);
@@ -484,32 +487,49 @@ const readJson = async (file, kind) => { const o = JSON.parse(await file.text())
 const hasContent = p => !!(p.title || p.blocks.length || p.photos.length || p.acquis.some(a => a.title || a.text));
 
 picker($('fPhotos'), null, files => addFiles(files));
-const complete = () => { const ok = draft.author.trim() && (draft.title.trim() || (!draft.blocks.length && !draft.photos.length && draft.acquis.some(a => a.title.trim() || a.text.trim()))); if (!ok) say('Please fill in the title and the author first.', true); return ok; };
+function complete(){
+  const only = !draft.blocks.length && !draft.photos.length && draft.acquis.some(a => a.title.trim() || a.text.trim());
+  const missing = [!draft.title.trim() && !only && 'fTitle', !draft.author.trim() && 'fAuthor'].filter(Boolean);
+  for (const id of ['fTitle', 'fAuthor']) $(id).classList.toggle('missing', missing.includes(id));
+  if (!missing.length) return true;
+  say(`Please fill in the ${missing.map(id => id === 'fTitle' ? 'title' : 'author').join(' and the ')} first.`, true);
+  $(missing[0]).focus(); return false;
+}
 const draftName = () => `EGN_${safeName(draft.author)}_${safeName(draft.title) || 'Acquis'}`;
-const packDraft = async () => ({ format:'egn-contribution', version:2, ...await packPart(draft) });
-// Phones can hand a file to the mail app. Elsewhere a website cannot attach files, so save it and open an email.
+const packDraft = () => ({ format:'egn-contribution', version:2, ...packPart(draft) });
+// Phones can hand a file to the mail app. Elsewhere a website cannot attach files: save it, then offer ways to write the email.
 const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
-on('send', 'click', async () => {
+let fileUrl = null;
+function link(text, href, cls){ const a = h('a', cls || 'btn', text); a.href = href; return a; }
+function handOver(){                            // real links stay on the page, in case the browser blocks the automatic download
+  const name = draftName() + '.json', subject = `European Governews: ${draft.title || 'Acquis Communautaire'} (${draft.author})`, text = `Attached: ${name}`, q = encodeURIComponent;
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = URL.createObjectURL(new Blob([JSON.stringify(packDraft())], { type:'application/json' }));
+  const file = link('Save the file again', fileUrl); file.download = name;
+  const gmail = link('Write in Gmail', `https://mail.google.com/mail/?view=cm&fs=1&to=${q(ADDRESS)}&su=${q(subject)}&body=${q(text)}`); gmail.target = '_blank'; gmail.rel = 'noopener noreferrer';
+  const copy = button('Copy address', '', async () => { try { await navigator.clipboard.writeText(ADDRESS); copy.textContent = 'Copied'; } catch { getSelection().selectAllChildren($('mailTo')); } }), to = h('strong', '', ADDRESS); to.id = 'mailTo';
+  $('handover').replaceChildren(h('ol', '',
+    h('li', '', h('p', '', 'The file ', h('strong', '', name), ' is in your downloads.'), h('div', 'tools', file)),
+    h('li', '', h('p', '', 'Write an email to ', to, ' and attach the file.'), h('div', 'tools', link('Write in my mail program', `mailto:${ADDRESS}?subject=${q(subject)}&body=${q(text)}`), gmail, copy))));
+  $('handover').hidden = false; file.click();
+  say(''); $('handover').scrollIntoView({ block:'nearest' });
+}
+const guarded = fn => async () => { try { await fn(); } catch (e){ say(`That did not work: ${e.message}`, true); } };
+on('send', 'click', guarded(async () => {
   if (!complete()) return;
-  const subject = `European Governews: ${draft.title || 'Acquis Communautaire'} (${draft.author})`, data = JSON.stringify(await packDraft());
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare){
+    const data = JSON.stringify(packDraft());
     const file = [['.json', 'application/json'], ['.txt', 'text/plain']].map(([end, type]) => new File([data], draftName() + end, { type })).find(f => navigator.canShare({ files:[f] }));
     if (file) try {
-      await navigator.share({ files:[file], title:subject, text:`For ${ADDRESS}` });
+      await navigator.share({ files:[file], title:`European Governews: ${draft.title} (${draft.author})`, text:`For ${ADDRESS}` });
       return say(`If you chose your mail app, check that it goes to ${ADDRESS}.`);
     } catch (e){
       if (e.name === 'AbortError') return say('Not sent.');
     }
   }
-  download(JSON.parse(data), draftName() + '.json');
-  const a = h('a'); a.href = `mailto:${ADDRESS}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`Please attach the file ${draftName()}.json from your downloads.`)}`; a.click();
-  say(`The file is in your downloads. Attach it to the email that just opened. If none opened, write to ${ADDRESS}.`);
-});
-on('save', 'click', async () => {
-  if (!complete()) return;
-  download(await packDraft(), draftName() + '.json');
-  say('Saved to your downloads. Now attach the file to an email to the editors.');
-});
+  handOver();
+}));
+on('save', 'click', guarded(() => { if (complete()) handOver(); }));
 picker($('open'), null, async ([f]) => {
   if (hasContent(draft) && !confirm('Replace your current draft with this file?')) return;
   try { draft = await unpackPart(await readJson(f, 'egn-contribution')); fill(); later(); say('Opened.'); } catch { say('That is not a readable contribution file.', true); }
@@ -520,10 +540,10 @@ picker($('importFiles'), $('dropFiles'), async files => {
   for (const f of files) try { issue.parts.push(await unpackPart(await readJson(f, 'egn-contribution'))); n++; } catch { bad.push(f.name); }
   listParts(); later(); say(`${n} added.` + (bad.length ? ` Not readable: ${bad.join(', ')}` : ''), bad.length);
 });
-on('issueSave', 'click', async () => {
-  const parts = []; for (const p of issue.parts) parts.push(await packPart(p));
-  download({ format:'egn-issue', version:2, no:issue.no, date:issue.date, imprint:issue.imprint, coverPhoto: await packPhoto(issue.coverPhoto), backPhoto: await packPhoto(issue.backPhoto), editorial: await packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
-});
+on('issueSave', 'click', guarded(async () => {
+  const parts = []; for (const p of issue.parts) parts.push(packPart(p));
+  download({ format:'egn-issue', version:2, no:issue.no, date:issue.date, imprint:issue.imprint, coverPhoto: packPhoto(issue.coverPhoto), backPhoto: packPhoto(issue.backPhoto), editorial: packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
+}));
 picker($('issueOpen'), null, async ([f]) => {
   if ((issue.parts.length || hasContent({ ...issue.editorial, title:'' })) && !confirm('Replace the current issue with this file?')) return;
   try {
@@ -557,7 +577,7 @@ const coverMap = new Image(); coverMap.src = '../europe-map.png';   // fetched n
 (async () => {
   await Promise.all(['400 1em "EGN Serif"', '300 1em "EGN Sans"', '400 1em "EGN Sans"', '700 1em "EGN Sans"'].map(f => document.fonts.load(f, 'AaĀāΩЖ').catch(() => {})));
   const d = await store('readonly', s => s.get('draft')), i = await store('readonly', s => s.get('issue'));
-  if (d) draft = wake(d);
-  if (i) issue = { ...newIssue(), ...i, coverPhoto: withUrl(i.coverPhoto), backPhoto: withUrl(i.backPhoto), editorial: wake(i.editorial), parts: i.parts.map(wake) };
+  if (d) try { draft = wake(await freshen(d)); } catch { say('Your last draft could not be read.', true); }
+  if (i) try { await freshen({ photos:[i.coverPhoto, i.backPhoto] }); for (const p of [i.editorial, ...i.parts]) await freshen(p); issue = { ...newIssue(), ...i, coverPhoto: withUrl(i.coverPhoto), backPhoto: withUrl(i.backPhoto), editorial: wake(i.editorial), parts: i.parts.map(wake) }; } catch { say('The last issue could not be read. Open your working file instead.', true); }
   show();
 })();
