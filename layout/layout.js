@@ -17,7 +17,7 @@ function say(text, bad){ clearTimeout(sayTimer); $('status').textContent = text;
 const SECTIONS = ['State of the Union', 'Recipe', 'Film', 'Travel', 'Book', 'Music'];   // all but the first are extras: blue pages
 const COMMON = 'Common Market';                        // the shared page with one-liners
 const isExtra = p => p.section !== SECTIONS[0];
-const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', titleSize:100, titleSpace:0, side:'', blocks:[], columns:3, perPage:4, photos:[], acquis:[] });
+const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', titleSize:100, titleSpace:0, side:'', blocks:[], columns:2, perPage:4, photos:[], acquis:[] });
 const SPECIALS = { coverPhoto:'Cover photo', pagePhoto:'Full-page photo', grolschPhoto:'Grolsch of the month', musicPhoto:'United in Music', statPhoto:'quarterly', backPhoto:'ADVERTISMENT' };
 const eachSpecial = (o, fn) => Object.fromEntries(Object.keys(SPECIALS).map(k => [k, o[k] ? fn(o[k]) : null]));
 const newIssue = () => ({ no:'', date:'', imprint:'', birthdays:'', ...eachSpecial({}), editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
@@ -40,7 +40,7 @@ const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
 async function unpackPart(o){
   if (!o || typeof o !== 'object') throw new Error('not a contribution');
   const list = v => Array.isArray(v) ? v.slice(0, 5000) : [];
-  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), titleSize:int(o.titleSize, 40, 200, 100), titleSpace:int(o.titleSpace, -10, 20, 0), side:str(o.side, 5000), columns:int(o.columns, 1, 3, 3), perPage:int(o.perPage, 1, 9, 4) };
+  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), titleSize:int(o.titleSize, 40, 200, 100), titleSpace:int(o.titleSpace, -10, 20, 0), side:str(o.side, 5000), columns:int(o.columns, 1, 3, 2), perPage:int(o.perPage, 1, 9, 4) };
   for (const a of list(o.acquis)) if (a) p.acquis.push({ title:str(a.title, 300), text:str(a.text, 1e5) });
   if (!Array.isArray(o.blocks)){                       // first version of the format
     const old = []; for (const f of list(o.photos)) old.push({ ...await unpackPhoto(f), place:f.place, after:int(f.after, 0, 99999, 0) });
