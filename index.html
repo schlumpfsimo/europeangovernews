@@ -144,6 +144,7 @@
       font-weight:700;
       text-decoration:none;
     }
+    .actions{ display:flex; flex-wrap:wrap; gap:12px; }
     .agenda .add-all:hover{ text-decoration:underline; }
     .agenda a:focus-visible{ outline:3px solid var(--star); outline-offset:2px; }
 
@@ -249,7 +250,10 @@
           <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2004%2F2027&amp;dates=20271217%2F20271218" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 04/2027 to Google Calendar">+ Google Calendar</a>
         </li>
       </ul>
-      <a class="add-all" href="agenda.ics">Add all four dates to your calendar</a>
+      <div class="actions">
+        <a class="add-all" href="agenda.ics">Add all four dates to your calendar</a>
+        <a class="add-all" href="layout/">Make your contribution</a>
+      </div>
     </section>
 
     <p class="imprint">

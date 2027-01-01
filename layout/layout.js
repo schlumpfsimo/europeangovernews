@@ -34,13 +34,20 @@ async function unpackPart(o){
 async function unpackPhoto(f){
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(f && f.data);
     if (!m) throw new Error('unreadable photo');
-    const blob = new Blob([Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))], { type:'image/jpeg' });
+    const blob = fromBase64(m[1]);
     const bmp = await createImageBitmap(blob);        // also proves that it really is a picture
     const out = photo(blob, bmp.width, bmp.height, str(f.caption, 1000), f.place === 'text' ? 'text' : 'collage', int(f.after, 0, 99999, 0));
     bmp.close();
     return out;
 }
 function photo(blob, w, h, caption = '', place = 'collage', after = 0){ return { blob, url: URL.createObjectURL(blob), w, h, caption, place, after }; }
+
+const fromBase64 = b64 => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type:'image/jpeg' });
+// not toBlob: the browser may drop a canvas, and with it the photo, before toBlob answers
+function toJpeg(canvas, quality){
+  const d = canvas.toDataURL('image/jpeg', quality); if (!d.startsWith('data:image/jpeg;base64,')) throw new Error('unreadable');
+  return fromBase64(d.slice(23));
+}
 
 // redrawing a photo keeps only its pixels: place, time and camera details are gone
 async function readPhoto(file){
@@ -49,9 +56,7 @@ async function readPhoto(file){
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
-  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', QUALITY));
-  if (!blob) throw new Error('unreadable');
-  return photo(blob, c.width, c.height);
+  return photo(toJpeg(c, QUALITY), c.width, c.height);
 }
 
 // ---------------------------------------------------------------- draft kept in this browser
@@ -301,9 +306,30 @@ picker($('fPhotos'), $('dropPhotos'), async files => {
   say(bad.length ? `This browser cannot read: ${bad.join(', ')}. Save them as JPEG and try again.` : '', true);
   if (p === current()) listPhotos(); later();
 });
+const complete = () => { const ok = draft.title.trim() && draft.author.trim(); if (!ok) say('Please fill in the title and the author first.', true); return ok; };
+const draftName = () => `EGN_${safeName(draft.author)}_${safeName(draft.title)}`;
+const packDraft = async () => ({ format:'egn-contribution', version:1, ...await packPart(draft) });
+// Phones can hand a file to the mail app. Elsewhere a website cannot attach files, so save it and open an email.
+const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
+$('send').addEventListener('click', async () => {
+  if (!complete()) return;
+  const subject = `European Governews: ${draft.title} (${draft.author})`, data = JSON.stringify(await packDraft());
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare){
+    const file = [['.json', 'application/json'], ['.txt', 'text/plain']].map(([end, type]) => new File([data], draftName() + end, { type })).find(f => navigator.canShare({ files:[f] }));
+    if (file) try {
+      await navigator.share({ files:[file], title:subject, text:`For ${ADDRESS}` });
+      return say(`If you chose your mail app, check that it goes to ${ADDRESS}.`);
+    } catch (e){
+      if (e.name === 'AbortError') return say('Not sent.');
+    }
+  }
+  download(JSON.parse(data), draftName() + '.json');
+  const a = h('a'); a.href = `mailto:${ADDRESS}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(`Please attach the file ${draftName()}.json from your downloads.`)}`; a.click();
+  say(`The file is in your downloads. Attach it to the email that just opened. If none opened, write to ${ADDRESS}.`);
+});
 $('save').addEventListener('click', async () => {
-  if (!draft.title.trim() || !draft.author.trim()) return say('Please fill in the title and the author first.', true);
-  download({ format:'egn-contribution', version:1, ...await packPart(draft) }, `EGN_${safeName(draft.author)}_${safeName(draft.title)}.json`);
+  if (!complete()) return;
+  download(await packDraft(), draftName() + '.json');
   say('Saved to your downloads. Now attach the file to an email to the editors.');
 });
 picker($('open'), null, async ([f]) => {
@@ -334,13 +360,13 @@ $('issuePdf').addEventListener('click', async () => {
 });
 
 // invented example, pictures drawn on the spot
-$('example').addEventListener('click', async () => {
+$('example').addEventListener('click', () => {
   if (hasContent(draft) && !confirm('Replace your current draft with the example?')) return;
-  const pic = (w, hh, a, b) => new Promise(ok => { const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, w, hh); g.fillStyle = b; g.beginPath(); g.moveTo(0, hh); g.lineTo(w * .35, hh * .35); g.lineTo(w * .6, hh * .7); g.lineTo(w * .8, hh * .5); g.lineTo(w, hh); g.fill(); g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(w * .75, hh * .22, Math.min(w, hh) * .09, 0, 7); g.fill(); c.toBlob(x => ok(photo(x, w, hh)), 'image/jpeg', .85); });
+  const pic = (w, hh, a, b) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, w, hh); g.fillStyle = b; g.beginPath(); g.moveTo(0, hh); g.lineTo(w * .35, hh * .35); g.lineTo(w * .6, hh * .7); g.lineTo(w * .8, hh * .5); g.lineTo(w, hh); g.fill(); g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(w * .75, hh * .22, Math.min(w, hh) * .09, 0, 7); g.fill(); return photo(toJpeg(c, .85), w, hh); };
   const s = 'This is an invented example. It shows how your text flows through the columns and on to the next page when there is more of it. ';
   draft = { title:'A week by the sea', subtitle:'Notes from an invented holiday', author:'Example Person', section:SECTIONS[0], columns:3, perPage:5,
     text:[s.repeat(3), s.repeat(4), '# The second day', s.repeat(5), s.repeat(3), '# The way back', s.repeat(4)].join('\n\n'),
-    photos: await Promise.all([pic(1200, 800, '#9fc2ff', '#1f4fb8'), pic(800, 1100, '#cfe3ff', '#3a5c26'), pic(1200, 800, '#f2d47e', '#9c4829'), pic(1000, 1000, '#78d1c6', '#1a5a94'), pic(1400, 800, '#e2f4ec', '#4e7830'), pic(1200, 900, '#f4c7a9', '#665d55')]) };
+    photos: [pic(1200, 800, '#9fc2ff', '#1f4fb8'), pic(800, 1100, '#cfe3ff', '#3a5c26'), pic(1200, 800, '#f2d47e', '#9c4829'), pic(1000, 1000, '#78d1c6', '#1a5a94'), pic(1400, 800, '#e2f4ec', '#4e7830'), pic(1200, 900, '#f4c7a9', '#665d55')] };
   ['The view from the train', 'First hill', 'Evening', 'The harbour, before the boats came back', 'Second hill', 'Last day'].forEach((t, i) => { draft.photos[i].caption = t; });
   Object.assign(draft.photos[0], { place:'text', after:1 }); fill(); later();
 });

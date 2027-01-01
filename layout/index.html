@@ -34,14 +34,14 @@
 
         <h2>Contributions</h2>
         <label class="drop" id="dropFiles">Add contribution files
-          <input type="file" id="importFiles" accept=".json,application/json" multiple>
+          <input type="file" id="importFiles" accept=".json,.txt,application/json,text/plain" multiple>
         </label>
         <ol id="parts" class="parts"></ol>
 
         <div class="row">
           <button type="button" class="main" id="issuePdf">Save issue as PDF</button>
           <button type="button" id="issueSave">Save working file</button>
-          <label class="btn">Open working file <input type="file" id="issueOpen" accept=".json,application/json"></label>
+          <label class="btn">Open working file <input type="file" id="issueOpen" accept=".json,.txt,application/json,text/plain"></label>
           <button type="button" id="issueClear">Start over</button>
         </div>
         <p class="hint">The working file holds the whole issue, so another editor can carry on with it.</p>
@@ -73,12 +73,13 @@
 
       <section id="viewContribute">
         <div class="row">
-          <button type="button" class="main" id="save">Save contribution file</button>
-          <label class="btn">Open contribution file <input type="file" id="open" accept=".json,application/json"></label>
+          <button type="button" class="main" id="send">Send by email</button>
+          <button type="button" id="save">Save contribution file</button>
+          <label class="btn">Open contribution file <input type="file" id="open" accept=".json,.txt,application/json,text/plain"></label>
           <button type="button" id="example">Show an example</button>
           <button type="button" id="clear">Delete draft</button>
         </div>
-        <p class="hint">Save the file, then attach it to an email to the editors. <span id="size"></span></p>
+        <p class="hint">On a phone, choose your mail app and the file is attached. On a computer, the file is saved and an email opens: attach the file and send. <span id="size"></span></p>
 
         <section class="safe">
           <h2>Is this safe?</h2>
