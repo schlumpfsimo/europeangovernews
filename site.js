@@ -4,7 +4,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const add = (parent, tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.append(e); return e; };
 
 // ---- places that twinkle on the map. Positions in map pixels, from tools/build-map.mjs; the first is the strongest.
-const CITIES = [[91, 121], [94, 114], [91, 114], [134, 131], [107, 140], [57, 100], [122, 113], [101, 140], [104, 141], [119, 152], [115, 161]];
+const CITIES = [[91, 121], [94, 114], [91, 114], [134, 131], [107, 140], [57, 100], [122, 113], [101, 140], [104, 141], [119, 152], [115, 161], [116, 137]];
 // the tilted star of the logo, n = its radius in map pixels
 const STAR = Array.from({ length: 10 }, (_, i) => { const q = i % 2 ? .45 : 1, a = (i * 36 - 90) * Math.PI / 180, v = q * Math.sin(a) * .78; return [q * Math.cos(a) - v * .65, v]; });
 const star = (x, y, n) => n < .3 ? '' : 'M' + STAR.map(([u, v]) => `${(x + .5 + u * n).toFixed(2)} ${(y + .5 + v * n).toFixed(2)}`).join('L') + 'z';
