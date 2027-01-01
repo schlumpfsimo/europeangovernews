@@ -356,8 +356,8 @@ function issueSheets(){
   const e = issue.editorial, editorial = e.blocks.length || e.photos.length || issue.grolschPhoto ? partSheets(e) : [];
   const open = [cover(), ...(issue.pagePhoto ? [photoPage(issue.pagePhoto)] : [])], shared = acquisSheets(issue.parts), rows = []; let n = open.length + 2;
   const count = (title, author, sheets) => { if (sheets.length) rows.push([oneLine(title), author.trim(), n]); n += sheets.length; return sheets; };
-  const rest = [...count(e.title || 'Editorial', e.author, editorial), ...issue.parts.flatMap(p => { const own = partSheets(p); own.forEach(s => { s.part = p; }); return count(p.title || 'Title', p.author, own); }), ...count(SECTIONS[1], '', shared)];
-  editorial.forEach(s => { s.part = e; }); return [...open, contents(rows), ...rest, back()];
+  const rest = [...count(e.title || 'Editorial', e.author, editorial), ...issue.parts.flatMap(p => { const own = partSheets(p); own.forEach(s => { s.source = p; }); return count(p.title || 'Title', p.author, own); }), ...count(SECTIONS[1], '', shared)];
+  editorial.forEach(s => { s.source = e; }); return [...open, contents(rows), ...rest, back()];
 }
 function render(){
   $('measure').replaceChildren();
@@ -533,7 +533,7 @@ function listParts(){
     button('Remove', `Remove ${p.title}`, () => { if (!confirm(`Remove "${p.title || 'Untitled'}" from this issue?`)) return; issue.parts.splice(i, 1); if (editing === p) edit(null); redo(); })])));
 }
 function edit(p){ editing = p; $('formTitle').textContent = p === issue.editorial ? 'Edit the editorial' : 'Edit this contribution'; fill(); listParts(); if (!p) return; $('form').scrollIntoView({ block:'start' });
-  const box = $('preview'), at = [...box.querySelectorAll('.sheet')].find(s => s.part === p); if (at) box.scrollTop += at.getBoundingClientRect().top - box.getBoundingClientRect().top - 16; }
+  const box = $('preview'), at = [...box.querySelectorAll('.sheet')].find(s => s.source === p); if (at) box.scrollTop += at.getBoundingClientRect().top - box.getBoundingClientRect().top - 16; }
 function show(){
   clearTimeout(timer); editing = null; say('');
   if (view === 'editor'){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; $('issueBirthdays').value = issue.birthdays; listSpecials(); listParts(); }
