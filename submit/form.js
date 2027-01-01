@@ -19,7 +19,7 @@ function field(text, hint, tag, p, key, rows){
   const e = h(tag), count = h('span', 'count'); e.value = p[key]; if (rows) e.rows = rows; e.maxLength = tag === 'input' ? 300 : 200000;
   const words = () => { const n = e.value.trim() ? e.value.trim().split(/\s+/).length : 0; count.textContent = key === 'text' && n ? `${n} words` : ''; };
   e.addEventListener('input', () => { p[key] = e.value; e.classList.remove('missing'); words(); later(); }); words();
-  e.dataset.key = key; return h('label', key === 'title' ? 'title' : '', text, ...(hint ? [' ', h('span', 'opt', hint)] : []), count, e);
+  e.dataset.key = key; return h('label', key === 'title' ? 'title' : '', h('span', 'what', text), ...(hint ? [' ', h('span', 'opt', hint)] : []), count, e);
 }
 function photos(p){
   const list = h('ol', 'photos'), input = h('input'), drop = h('label', 'drop', 'Add photos', input); input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
@@ -34,16 +34,16 @@ function photos(p){
     for (const f of files) try { p.photos.push(await readPhoto(f)); } catch { bad.push(f.name); }
     say(bad.length ? `This browser cannot read: ${bad.join(', ')}. Save them as JPEG and try again.` : '', true); draw(); later();
   });
-  draw(); return h('div', '', drop, h('p', 'ten', 'Your ten best are enough.'), list);
+  draw(); return h('div', '', drop, h('p', 'ten', 'More than ten photos are not recommended.'), list);
 }
 function drawReport(){
   const p = entry.report;
-  $('reportFields').replaceChildren(h('div', 'fields', field(REPORT.title, '', 'input', p, 'title'), field('Subtitle', 'optional', 'input', p, 'subtitle'), field(REPORT.text, 'plain text, an empty line starts a new paragraph', 'textarea', p, 'text', 14), photos(p)));
+  $('reportFields').replaceChildren(h('div', 'fields', field(REPORT.title, 'optional', 'input', p, 'title'), field('Subtitle', 'optional', 'input', p, 'subtitle'), field(REPORT.text, 'plain text, an empty line starts a new paragraph', 'textarea', p, 'text', 14), photos(p)));
 }
 function drawPages(){
   $('pageList').replaceChildren(...entry.pages.map((p, i) => {
     const k = KINDS[p.section], box = h('article', 'page', h('header', '', h('strong', '', p.section), button('Remove this page', `Remove ${p.section}`, () => { if ((p.title || p.text || p.side || p.photos.length) && !confirm(`Remove this page (${p.section})?`)) return; entry.pages.splice(i, 1); drawPages(); later(); })),
-      h('div', 'fields', field(k.title, '', 'input', p, 'title'), h('div', 'two', field(k.side, k.hint, 'textarea', p, 'side', 7), field(k.text, '', 'textarea', p, 'text', 7)), photos(p)));
+      h('div', 'fields', field(k.title, 'optional', 'input', p, 'title'), h('div', 'two', field(k.side, k.hint, 'textarea', p, 'side', 7), field(k.text, '', 'textarea', p, 'text', 7)), photos(p)));
     return box;
   }));
 }
@@ -86,16 +86,15 @@ function complete(){
   document.querySelectorAll('.missing').forEach(e => e.classList.remove('missing'));
   const miss = (e, text) => { e.classList.add('missing'); e.focus(); say(text, true); return false; };
   if (!entry.author.trim()) return miss($('author'), 'Please fill in your name first.');
-  const all = [[entry.report, $('reportFields')], ...entry.pages.map((p, i) => [p, $('pageList').children[i]])].filter(([p]) => filled(p));
+  const all = [entry.report, ...entry.pages].filter(filled);
   if (!all.length && !given().length){ say('There is nothing to send yet.', true); return false; }
-  for (const [p, box] of all) if (!p.title.trim()) return miss(box.querySelector('[data-key=title]'), isExtra(p) ? `The page "${p.section}" needs a title.` : 'Your report needs a title.');
-  const bare = all.flatMap(([p]) => p.photos).filter(f => !f.caption.trim()).length;
+  const bare = all.flatMap(p => p.photos).filter(f => !f.caption.trim()).length;
   return !bare || confirm(bare === 1 ? 'One photo has no caption yet. Send it anyway?' : `${bare} photos have no caption yet. Send them anyway?`);
 }
 
 // ---------------------------------------------------------------- sending
 // Phones can hand a file to the mail app. Elsewhere a website cannot attach files: save it, then offer ways to write the email.
-const fileName = () => `EGN_${safeName(entry.author)}_${safeName(oneLine(entry.report.title || entry.pages.find(filled)?.title || COMMON))}`;
+const fileName = () => `EGN_${safeName(entry.author)}_${safeName(oneLine(entry.report.title || entry.pages.find(p => p.title.trim())?.title || (filled(entry.report) ? 'Report' : entry.pages.find(filled)?.section || COMMON)))}`;
 const subject = () => `European Governews: contribution by ${oneLine(entry.author)}`;
 let fileUrl = null;
 function link(text, href){ const a = h('a', 'btn', text); a.href = href; return a; }

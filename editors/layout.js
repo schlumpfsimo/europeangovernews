@@ -223,7 +223,7 @@ function partSheets(p){
     const fw = Math.min(w, (span > 1 ? 135 : 110) * ratio);
     return { ref:b, wide: span > 1 && span, make: () => { const f = figure(b.f, fw); f.style.width = fw + 'mm'; return f; } };
   });
-  if (!out.length && !p.photos.length && !p.title.trim() && p.acquis.some(a => a.title.trim() || a.text.trim())) return [];      // only something to share
+  if (!out.length && !p.photos.length && !p.title.trim() && !p.subtitle.trim() && !p.side.trim() && p.acquis.some(a => a.title.trim() || a.text.trim())) return [];      // only something to share
   if (editorial && issue.grolschPhoto) out.push(...titled('Grolsch of the month', issue.grolschPhoto, colW));
   const head = h('div', 'head', big(p.title.trim() || 'Title', { size:p.titleSize, space:p.titleSpace }));
   if (p.subtitle.trim()) head.append(h('p', 'sub', p.subtitle));
@@ -477,7 +477,7 @@ function listPool(){
 function choices(e){
   const copy = () => ({ ...e.f, who:e.who, caption:e.caption }), done = text => { picked = null; listSpecials(); listParts(); if (editing) listPhotos(); later(); listPool(); say(text); };
   const special = Object.entries(SPECIALS).map(([k, name]) => button(name, `Use as ${name}`, () => { if (issue[k] && issue[k].data !== e.f.data && !confirm(`Replace the photo in "${name}"?`)) return; if (issue[k]) putAside(issue[k], { author:'' }); issue[k] = copy(); done(`Used as ${name}.`); }));
-  const to = h('select'); to.setAttribute('aria-label', 'Add to a contribution'); to.append(new Option('Add to a contribution…', ''), new Option('Editorial', 'e'), ...issue.parts.map((p, i) => new Option([oneLine(p.title) || COMMON, p.author].filter(Boolean).join(', '), i)));
+  const to = h('select'); to.setAttribute('aria-label', 'Add to a contribution'); to.append(new Option('Add to a contribution…', ''), new Option('Editorial', 'e'), ...issue.parts.map((p, i) => new Option([oneLine(p.title) || (p.blocks.length || p.photos.length ? 'Untitled' : COMMON), p.author].filter(Boolean).join(', '), i)));
   to.addEventListener('change', () => { const p = to.value === 'e' ? issue.editorial : issue.parts[to.value]; if (!p) return; if (p.photos.some(f => f.data === e.f.data) || p.blocks.some(b => b.f && b.f.data === e.f.data)){ to.value = ''; return say('The photo is already there.'); } p.photos.push(copy()); done('Added. Press "Edit" there to place it in the text.'); });
   return h('div', '', h('p', 'hint', `${e.f.w} × ${e.f.h} pixels. ${Math.max(e.f.w, e.f.h) < 2300 ? 'Good for the text, a little soft as a full page in print.' : 'Large enough for a full page.'}`), h('div', 'tools', ...special), to,
     h('div', 'tools', button('Save photo on my computer', '', () => { const a = h('a'); a.href = e.f.url; a.download = `EGN_${safeName([e.who, e.caption].join(' ')) || 'photo'}.jpg`; a.hidden = true; document.body.append(a); a.click(); a.remove(); })));

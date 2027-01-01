@@ -26,7 +26,8 @@
     <section class="pad start">
       <h1>Submit</h1>
       <p class="lead">Fill in what you have and leave out the rest. We do the layout. Everything is kept in this browser while you write.</p>
-      <label class="huge">Your name <input id="author" maxlength="200" autocomplete="name"></label>
+      <label class="btn">Open a saved file <input type="file" id="open" accept=".json,.txt,application/json,text/plain"></label>
+      <label class="huge"><span class="what">Your name</span> <input id="author" maxlength="200" autocomplete="name"></label>
     </section>
 
     <section class="pad white" id="report">
@@ -44,7 +45,7 @@
     </section>
 
     <section class="pad yellow" id="lines">
-      <p class="kicker">Common Market</p>
+      <p class="kicker">Common Market, optional</p>
       <h2>One-liners</h2>
       <p class="lead">One line each, as many as you like. They appear with your name.</p>
       <div id="answers"></div>
@@ -57,12 +58,11 @@
       <div id="handover" class="handover" hidden></div>
       <div class="small">
         <button type="button" id="save">Only save the file</button>
-        <label class="btn">Open a saved file <input type="file" id="open" accept=".json,.txt,application/json,text/plain"></label>
-        <button type="button" id="clear">Delete everything here</button>
       </div>
     </section>
 
     <section class="pad white safe">
+      <button type="button" id="clear">Delete everything here</button>
       <h2>Is this safe?</h2>
       <p class="lead"><strong>Yes, as safe as sending your text and photos by email, because that is what you are doing.</strong> This page only puts them in order first.</p>
       <ul>
@@ -73,7 +73,6 @@
         <li><strong>Opening the page is like opening any website.</strong> The host, GitHub, can see that someone visited, but not what you write.</li>
       </ul>
       <p>To check for yourself: load the page, switch off your internet connection and carry on. Everything still works.</p>
-      <p>Please only use photos of people who agree to be in the paper.</p>
     </section>
   </main>
   <p id="status" role="status"></p>
