@@ -80,7 +80,7 @@ a.btn{ text-decoration:none; }
 .meta,.foot{ position:absolute; left:14mm; right:14mm; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; font-size:8.5pt; color:var(--c); }
 .meta{ top:8mm; height:8mm; } .meta span:last-child,.foot span:last-child{ text-align:right; }
 .meta .sec{ font:900 11.5pt/1 "EGN Big",Arial,sans-serif; letter-spacing:-.015em; }
-.logo{ display:block; fill:var(--c); } .meta .logo{ width:8mm; height:8mm; }
+.logo{ display:block; fill:var(--c); } .meta .logo{ width:15mm; height:8.4mm; } .blue .logo{ fill:var(--star); }
 .foot{ bottom:6mm; height:6mm; } .foot i{ margin-left:5mm; font-style:normal; }
 .body{ position:absolute; inset:24mm 14mm 16mm; display:flex; flex-direction:column; }
 .head{ margin-bottom:7mm; color:var(--c); }
@@ -106,8 +106,8 @@ figcaption{ padding-top:1.2mm; font-size:8pt; line-height:1.35; overflow-wrap:an
 .collage{ flex:1; min-height:0; display:flex; flex-direction:column; justify-content:center; gap:4mm; overflow:hidden; }
 .head+.collage{ justify-content:flex-start; }
 .crow{ display:flex; justify-content:center; gap:4mm; }
-.cover .tiny{ position:absolute; left:14mm; top:13mm; display:flex; gap:22mm; color:var(--blue); font-size:10pt; }
-.cover .logo{ position:absolute; right:14mm; top:13mm; width:28mm; height:28mm; fill:var(--blue); } .back .stars{ position:absolute; right:12mm; top:10mm; width:30mm; height:30mm; }
+.cover .tiny{ position:absolute; left:14mm; top:13mm; color:var(--blue); font-size:10pt; }
+.cover .art{ position:absolute; inset:0; width:100%; height:100%; } .cover .logo{ position:absolute; right:14mm; top:12mm; width:48mm; height:27mm; fill:var(--blue); } .back .full{ position:absolute; right:12mm; top:11mm; width:52mm; }
 .sheet .mast{ position:absolute; left:14mm; line-height:.88; }
 .cover .mast{ top:70mm; } .cover.photo .mast{ top:46mm; }
 .cover .lead{ position:absolute; left:14mm; right:14mm; top:118mm; } .cover .lead img{ width:100%; height:156mm; }
@@ -115,7 +115,7 @@ figcaption{ padding-top:1.2mm; font-size:8pt; line-height:1.35; overflow-wrap:an
 .toc{ flex:1; min-height:0; overflow:hidden; font-size:21pt; } .entry{ display:grid; grid-template-columns:2.6em 1fr auto; gap:0 1em; padding:.34em 0 .4em; border-top:.3mm solid var(--c); color:var(--c); line-height:1.1; } .entry strong,.entry .pg{ font-family:"EGN Big",Arial,sans-serif; font-weight:900; letter-spacing:-.025em; }
 .extra strong,.extra .pg{ font-family:"EGN Serif",Georgia,serif; font-weight:400; letter-spacing:0; } .kind{ align-self:start; padding:.25em .6em .3em; font:400 10pt/1 "EGN Serif",Georgia,serif; } .extra .kind{ background:var(--blue); color:#fff; } .kind:empty{ display:none; }
 .side{ columns:3; column-gap:6mm; margin-top:6mm; padding-top:3mm; border-top:.3mm solid var(--c); font-size:11pt; line-height:1.5; } .side p{ break-inside:avoid; }
-.info{ margin-top:8mm; font-size:11pt; line-height:1.45; color:var(--c); } .info .fine{ margin-top:6mm; display:flex; justify-content:space-between; gap:10mm; font-size:8.5pt; } .fine p:first-child{ max-width:70mm; } .low p:last-child{ flex:none; }
+.info{ margin-top:8mm; font-size:11pt; line-height:1.45; color:var(--c); } .info .fine{ margin-top:6mm; display:flex; justify-content:space-between; gap:10mm; font-size:8.5pt; } .fine .full{ flex:none; width:30mm; align-self:center; } .fine p:nth-child(2){ max-width:66mm; } .low p:last-child{ flex:none; }
 .low{ position:absolute; left:14mm; right:14mm; bottom:12mm; display:flex; justify-content:space-between; gap:10mm; font-size:8.5pt; line-height:1.45; color:var(--c); }
 .back .mast{ top:46mm; } .back .low{ bottom:18mm; } .lines{ white-space:pre-line; }
 .ad{ position:absolute; left:14mm; right:14mm; top:98mm; } .ad p{ margin-bottom:2mm; font-size:8.5pt; } .ad .lead img{ width:100%; height:138mm; }

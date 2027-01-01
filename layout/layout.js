@@ -124,16 +124,17 @@ function svg(cls, box, shapes){
   for (const [points, x, y] of shapes){ const p = document.createElementNS(NS, 'polygon'); p.setAttribute('points', points); p.setAttribute('transform', `translate(${x} ${y})`); p.setAttribute('fill', '#ffcc00'); e.append(p); }
   return e;
 }
-const circle = () => svg('stars', '-100 -100 200 200', Array.from({ length:12 }, (_, i) => ['0,-16 4.6,-4.9 16,-4.9 6.6,1.7 10.1,14.1 0,7.4 -10.1,14.1 -6.6,1.7 -16,-4.9 -4.6,-4.9', 78 * Math.sin(i * Math.PI / 6), -78 * Math.cos(i * Math.PI / 6)]));
-const inIssue = t => view === 'editor' ? t : '';
-// the logo: Europe on a tile of 24 by 24 pixels, one hexadecimal number per row, land = 1
-const TILE = '000fff 001fff 001eff 003dff 007dff 00f9ff 00fc3f 00fcff 1818ff 1839ff f871ff d837ff 1cffff 3dffff 07ffff 3fffff 1fffff 1ffffd 1ffff8 9fe7f8 ff37f8 fc59f8 f00ce0 e044c0'.split(' ').map(x => parseInt(x, 16));
-function logo(){                                       // draws the sea; the land is the page showing through
-  const e = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('class', 'logo'); e.setAttribute('shape-rendering', 'crispEdges'); e.setAttribute('aria-hidden', 'true');
-  p.setAttribute('d', TILE.map((row, y) => { let d = ''; for (let x = 0, n; x < 24; x += n || 1){ n = 0; while (x + n < 24 && !(row >> (23 - x - n) & 1)) n++; if (n) d += `M${x} ${y}h${n}v1h-${n}z`; } return d; }).join('')); e.append(p); return e;
-}
 const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
 const MOTTO = 'in distantia concordia';
+const inIssue = t => view === 'editor' ? t : '';
+// the twelve stars from the logo, for the header; the same drawing as brand/egn-stars-blue.svg
+const STARS = 'M554.8 48 557 68 583.2 63.7 557 84.2 554.7 106.2 536.3 98.9 508.7 116.9 523.5 91.9 508.7 80.9 536.3 72.8ZM113.4 149.8 115.6 169.7 141.8 165.5 115.6 185.9 113.3 208 94.9 200.7 67.3 218.6 82.1 193.6 67.4 182.6 94.9 174.5ZM460.8 36 462.7 53.2 485.3 49.5 462.7 67.1 460.7 86.1 444.9 79.9 421.1 95.3 433.8 73.8 421.2 64.3 444.9 57.3ZM187.3 99.1 189.2 116.2 211.7 112.6 189.2 130.2 187.2 149.2 171.3 142.9 147.6 158.3 160.3 136.8 147.7 127.4 171.4 120.4ZM366.1 45 367.9 61.1 389 57.6 367.8 74.2 366 92 351.1 86.1 328.8 100.6 340.8 80.4 328.9 71.5 351.1 64.9ZM274.3 66.1 276.1 82.2 297.3 78.8 276.1 95.3 274.3 113.1 259.4 107.2 237.1 121.7 249.1 101.6 237.1 92.7 259.4 86.1ZM575.9 113.8 578.7 139.5 612.5 134 578.7 160.4 575.7 188.9 551.9 179.5 539.8 187.3 542.6 186.9 505.1 216.2 501.8 247.7 475.5 237.3 436 262.9 457.2 227.2 452.8 223.9 418.2 251 414.8 283.8 387.4 272.9 346.5 299.5 368.5 262.5 353.3 251.2 326.5 272.2 323 304.9 295.7 294.1 254.8 320.6 276.8 283.6 254.9 267.3 295.8 255.3 323.2 218.6 326.5 248.2 356.4 243.3 387.5 234.1 414.9 197.5 418.2 227 450 221.8 436.1 211.5 475.6 199.8 502 164.5 505.2 193 523.8 190 535.5 170.4 516.4 156.2 552 145.7ZM228.5 227.6 231.6 256.1 269 250 231.6 279.2 228.3 310.8 202 300.3 162.5 325.9 183.7 290.3 162.6 274.5 202 262.9ZM134.5 215.6 137.3 241.3 171.1 235.8 137.3 262.2 134.3 290.6 110.6 281.2 75 304.4 94.1 272.1 75 257.9 110.6 247.4Z';
+function logo(){
+  const e = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); e.setAttribute('viewBox', '67.3 36.0 545.2 289.9'); e.setAttribute('class', 'logo'); e.setAttribute('aria-hidden', 'true');
+  p.setAttribute('d', STARS); e.append(p); return e;
+}
+const art = (name, cls, alt) => { const i = h('img', cls); i.src = `../brand/${name}.svg`; i.alt = alt; return i; };
+for (const n of ['egn-cover', 'egn-logo', 'egn-logo-on-blue']) new Image().src = `../brand/${n}.svg`;      // fetched now, for working offline
 const meta = (label = '') => h('div', 'meta', h('span', 'sec', label), logo(), h('span', '', inIssue([issue.no && 'Issue ' + issue.no, issue.date].filter(Boolean).join(', '))));
 const foot = () => h('div', 'foot', h('span', '', 'European Governews', h('i', '', MOTTO)), h('span', 'no'), h('span', 'next'));
 function preamble(){
@@ -182,21 +183,21 @@ function big(text, { max = 66, size = 100, space = 0, width = 181, lines = 3 } =
 const oneLine = t => t.trim().replace(/\s+/g, ' ');
 function lead(f){ const img = h('img'); img.src = f.url; img.alt = f.caption; const fig = h('figure', 'lead', img); if (f.caption) fig.append(h('figcaption', '', f.caption)); return fig; }
 const masthead = (text, options) => { const e = big(text, options); e.classList.add('mast'); return e; };
-function cover(){
-  const s = h('div', 'sheet cover' + (issue.coverPhoto ? ' photo' : ''), logo(), h('div', 'tiny', h('p', '', inIssue(issue.no && 'Issue ' + issue.no)), h('p', '', issue.date), h('p', '', MOTTO)),
-    masthead('European\nGovernews', { max:110 }), ...(issue.coverPhoto ? [lead(issue.coverPhoto)] : []));
+function cover(){                                      // with a cover photo the stars move to the corner
+  const f = issue.coverPhoto, tiny = h('div', 'tiny', h('p', '', inIssue(issue.no && 'Issue ' + issue.no)), h('p', '', issue.date), h('p', '', MOTTO));
+  const s = h('div', 'sheet cover' + (f ? ' photo' : ''), ...(f ? [logo(), masthead('European\nGovernews', { max:110 }), lead(f)] : [art('egn-cover', 'art', 'European Governews')]), tiny);
   $('measure').append(s); return s;
 }
 function photoPage(f){ const e = lead(f), s = h('div', 'sheet full' + (f.caption ? ' said' : ''), e); $('measure').append(s); return s; }
 // rows: [title, author, page, kind]; extras are set lighter and say what they are
 function contents(rows){
   const { s, body } = sheet(''), list = h('div', 'toc', ...rows.map(([t, a, n, kind]) => h('div', 'entry' + (kind ? ' extra' : ''), h('span', 'pg', String(n)), h('div', '', h('strong', '', t), a && h('span', 'from', 'by ' + a)), h('span', 'kind', kind))));
-  body.append(h('div', 'head', big('In this issue')), list, h('div', 'info', preamble(), h('div', 'fine', produced(), h('p', 'lines', issue.imprint), h('p', '', ADDRESS))));
+  body.append(h('div', 'head', big('In this issue')), list, h('div', 'info', preamble(), h('div', 'fine', art('egn-logo', 'full', 'EGN'), produced(), h('p', 'lines', issue.imprint), h('p', '', ADDRESS))));
   for (let pt = 21; pt > 9 && list.scrollHeight > list.clientHeight + 1; pt--) list.style.fontSize = pt + 'pt';
   return s;
 }
 function back(){
-  const s = h('div', 'sheet back' + (issue.backPhoto ? ' photo' : ''), circle(), masthead('in distantia\nconcordia', { max: issue.backPhoto ? 62 : 92 }), ...(issue.backPhoto ? [h('div', 'ad', h('p', '', 'ADVERTISMENT'), lead(issue.backPhoto))] : []),
+  const s = h('div', 'sheet back' + (issue.backPhoto ? ' photo' : ''), art('egn-logo-on-blue', 'full', 'EGN'), masthead('in distantia\nconcordia', { max: issue.backPhoto ? 62 : 92 }), ...(issue.backPhoto ? [h('div', 'ad', h('p', '', 'ADVERTISMENT'), lead(issue.backPhoto))] : []),
     h('div', 'low', produced(), h('p', '', issue.date)), foot());
   $('measure').append(s); return s;
 }
