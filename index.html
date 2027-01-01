@@ -1,335 +1,79 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="robots" content="noindex,nofollow" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#ffcc00">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <title>European Governews</title>
-  <style>
-    :root{
-      --carp-blue:#003399;
-      --star:#ffcc00;
-      --ink:#111;
-      --page-w: 980px;
-    }
-
-    *{ box-sizing:border-box; }
-    html,body{ height:100%; }
-    body{
-      margin:0;
-      background:#fff;
-      color:var(--ink);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      cursor: pointer;
-    }
-
-    .page{
-      width:min(var(--page-w), 100%);
-      margin:0 auto;
-      padding:26px 22px 44px 22px;
-      position:relative;
-    }
-
-    .preamble{
-      margin:0 0 14px 0;
-      line-height:1.38;
-      font-size:18px;
-      letter-spacing:.1px;
-      max-width: 920px;
-      padding-right: 210px; /* room for the star circle */
-      min-height:196px;     /* keeps the banner below the star circle */
-      display:flex;
-      flex-direction:column;
-      justify-content:center;
-      gap:5px;
-    }
-    .preamble span{ display:block; padding-left:1.2em; text-indent:-1.2em; }
-    .preamble strong{ font-weight:800; }
-
-    .banner{
-      margin:10px 0 18px 0;
-      background:var(--carp-blue);
-      color:#fff;
-      text-align:center;
-      padding:14px 10px;
-      font-size:26px;
-      font-weight:700;
-      letter-spacing:.4px;
-      user-select:none;
-    }
-
-    /* Star circle: bigger stars, tighter like the PDF emblem */
-    .eu-circle{
-      position:absolute;
-      right: 12px;
-      top: 18px;
-      width: 210px;
-      height: 210px;
-      pointer-events:none;
-      transform-origin: 50% 50%;
-      filter: drop-shadow(0 1px 0 rgba(0,0,0,.10));
-    }
-
-    .masthead{
-      margin: 6px 0 10px 0;
-      color:var(--carp-blue);
-      font-family: Georgia, "Times New Roman", Times, serif;
-      font-size:92px;
-      line-height:1.02;
-      font-weight:700;
-      letter-spacing:-.6px;
-    }
-
-    /* Map below title */
-    .map-wrap{
-      display:flex;
-      justify-content:center;
-      margin: 10px 0 10px 0;
-    }
-    .map-wrap > div{
-      width: 100%;
-      max-width: 726px; /* 3 x 240 px plus the frame */
-    }
-    .map-frame{
-      width: 100%;
-      border: 3px solid #2f3a44;
-      box-shadow: 4px 4px 0 rgba(0,0,0,.35);
-      background:#1a5a94;
-    }
-    canvas{
-      display:block;
-      width:100%;
-      height:auto;
-      image-rendering: crisp-edges;
-      image-rendering: pixelated;
-      cursor: crosshair;
-    }
-    .pixel-caption{
-      text-align:center;
-      margin-top:10px;
-      font-size:13px;
-      letter-spacing:.18em;
-      text-transform:uppercase;
-      color: rgba(0,0,0,.55);
-      user-select:none;
-    }
-
-    /* Agenda (date list) */
-    .agenda{ margin-top:56px; }
-    .section-title{
-      margin:0 0 14px 0;
-      padding-bottom:8px;
-      border-bottom:3px solid var(--carp-blue);
-      color:var(--carp-blue);
-      font-family: Georgia, "Times New Roman", Times, serif;
-      font-size:40px;
-      line-height:1.1;
-    }
-    .dates{ list-style:none; margin:0 0 22px 0; padding:0; font-size:18px; }
-    .dates li{
-      display:grid;
-      grid-template-columns: 1.4fr 1fr auto;
-      gap:4px 16px;
-      align-items:baseline;
-      padding:12px 0;
-      border-bottom:1px solid rgba(0,0,0,.12);
-    }
-    .dates time{ font-weight:700; }
-    .agenda a{ color:var(--carp-blue); }
-    .agenda .add-all{
-      display:inline-block;
-      padding:12px 18px;
-      background:var(--carp-blue);
-      color:#fff;
-      font-weight:700;
-      text-decoration:none;
-    }
-    .actions{ display:flex; flex-wrap:wrap; gap:12px; }
-    .agenda .add-all:hover{ text-decoration:underline; }
-    .agenda a:focus-visible{ outline:3px solid var(--star); outline-offset:2px; }
-
-    /* Contact details further down */
-    .imprint{
-      margin: 70px 0 0 0;
-      font-size:18px;
-      line-height:1.35;
-      color:#111;
-      max-width: 940px;
-      cursor: text;
-    }
-
-    @media (max-width: 680px){
-      .preamble{ font-size:16px; padding-right:0; min-height:0; }
-      .banner{ font-size:18px; padding:10px 8px; }
-      .masthead{ font-size:54px; }
-      .imprint{ font-size:14px; margin-top: 48px; }
-      .agenda{ margin-top:40px; }
-      .section-title{ font-size:30px; }
-      .eu-circle{ position:static; display:block; margin:0 auto 10px auto; width: 140px; height: 140px; }
-      .dates{ font-size:16px; }
-      .dates li{ grid-template-columns: 1fr auto; }
-      .dates time{ grid-column: 1 / -1; }
-    }
-  </style>
+  <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="layout/fonts/fonts.css">
+  <link rel="stylesheet" href="site.css">
 </head>
-
 <body>
-  <div class="page" id="page">
+  <header class="top">
+    <span class="motto">in distantia concordia</span>
+    <img src="brand/egn-stars-blue.svg" alt="">
+    <nav><a href="#deadlines">Deadlines</a> <a href="#submit">Submit</a> <a href="#contact">Contact</a></nav>
+  </header>
 
-    <!-- EU stars in a circle (larger stars, upright, close to emblem look) -->
-    <svg class="eu-circle" id="euCircle" viewBox="0 0 200 200" aria-hidden="true">
-      <defs>
-        <!-- Larger, “chunkier” upright star -->
-        <polygon id="euStar"
-          points="0,-16 4.6,-4.9 16,-4.9 6.6,1.7 10.1,14.1 0,7.4 -10.1,14.1 -6.6,1.7 -16,-4.9 -4.6,-4.9"
-          fill="var(--star)"/>
-      </defs>
-
-      <!-- 12 stars around circle; keep upright via counter-rotation -->
-      <g transform="translate(100 100)">
-        <!-- radius tuned to mimic EU emblem spacing -->
-        <g transform="rotate(0) translate(0 -72) rotate(0)"><use href="#euStar"/></g>
-        <g transform="rotate(30) translate(0 -72) rotate(-30)"><use href="#euStar"/></g>
-        <g transform="rotate(60) translate(0 -72) rotate(-60)"><use href="#euStar"/></g>
-        <g transform="rotate(90) translate(0 -72) rotate(-90)"><use href="#euStar"/></g>
-        <g transform="rotate(120) translate(0 -72) rotate(-120)"><use href="#euStar"/></g>
-        <g transform="rotate(150) translate(0 -72) rotate(-150)"><use href="#euStar"/></g>
-        <g transform="rotate(180) translate(0 -72) rotate(-180)"><use href="#euStar"/></g>
-        <g transform="rotate(210) translate(0 -72) rotate(-210)"><use href="#euStar"/></g>
-        <g transform="rotate(240) translate(0 -72) rotate(-240)"><use href="#euStar"/></g>
-        <g transform="rotate(270) translate(0 -72) rotate(-270)"><use href="#euStar"/></g>
-        <g transform="rotate(300) translate(0 -72) rotate(-300)"><use href="#euStar"/></g>
-        <g transform="rotate(330) translate(0 -72) rotate(-330)"><use href="#euStar"/></g>
-      </g>
-    </svg>
-
-    <p class="preamble">
-      <span><strong>RESOLVED</strong> to uphold the bonds of friendship that overcome all frontiers,</span>
-      <span><strong>DETERMINED</strong> to preserve the ties forged through tears, laughter, and Grolsch,</span>
-      <span><strong>IN VIEW</strong> of further steps to be taken in order to advance Friendship integration,</span>
-      <span><strong>HAVE DECIDED</strong> to establish European Governews and to this end are publishing a common paper.</span>
-    </p>
-
-    <div class="banner">in distantia concordia</div>
-
-    <h1 class="masthead">European Governews</h1>
-
-    <!-- Pixel map: Europe as terrain, rest grey; hover or tap turns a country gold -->
-    <div class="map-wrap">
-      <div>
-        <div class="map-frame">
-          <!-- low-res canvas, shown at three times its size on desktop -->
-          <canvas id="euMap" width="240" height="208" role="img" aria-label="Pixel art map of Europe"></canvas>
-        </div>
-        <div class="pixel-caption" id="mapCaption">Europe</div>
-      </div>
-    </div>
-
-    <section class="agenda">
-      <h2 class="section-title">Agenda</h2>
-      <!-- Dates live here and in agenda.ics: change both together -->
-      <ul class="dates">
-        <li>
-          <time datetime="2027-03-19">Friday, 19 March 2027</time>
-          <span>Deadline 01/2027</span>
-          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2001%2F2027&amp;dates=20270319%2F20270320" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 01/2027 to Google Calendar">+ Google Calendar</a>
-        </li>
-        <li>
-          <time datetime="2027-06-25">Friday, 25 June 2027</time>
-          <span>Deadline 02/2027</span>
-          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2002%2F2027&amp;dates=20270625%2F20270626" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 02/2027 to Google Calendar">+ Google Calendar</a>
-        </li>
-        <li>
-          <time datetime="2027-09-24">Friday, 24 September 2027</time>
-          <span>Deadline 03/2027</span>
-          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2003%2F2027&amp;dates=20270924%2F20270925" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 03/2027 to Google Calendar">+ Google Calendar</a>
-        </li>
-        <li>
-          <time datetime="2027-12-17">Friday, 17 December 2027</time>
-          <span>Deadline 04/2027</span>
-          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=EGN%20deadline%2004%2F2027&amp;dates=20271217%2F20271218" target="_blank" rel="noopener noreferrer" aria-label="Add deadline 04/2027 to Google Calendar">+ Google Calendar</a>
-        </li>
-      </ul>
-      <div class="actions">
-        <a class="add-all" href="agenda.ics">Add all four dates to your calendar</a>
-        <a class="add-all" href="layout/">Make your contribution</a>
-      </div>
+  <main>
+    <section class="hero" id="hero">
+      <h1 class="name"><span>European</span> <span>Governews</span></h1>
+      <img class="map" src="map.svg" alt="Map of Europe">
+      <div class="swap" aria-hidden="true"><div class="name"><span>European</span> <span>Governews</span></div></div>
+      <svg class="sky" id="sky" viewBox="0 0 240 208" aria-hidden="true"></svg>
     </section>
 
-    <p class="imprint">
-      European Governews is produced and distributed by the Everything and Nothing Istitute Publishing Division
-      everythingnothingistitute [at] gmail.com
-    </p>
+    <section class="preamble">
+      <p><strong>RESOLVED</strong> to uphold the bonds of friendship that overcome all frontiers,</p>
+      <p><strong>DETERMINED</strong> to preserve the ties forged through tears, laughter, and Grolsch,</p>
+      <p><strong>IN VIEW</strong> of further steps to be taken in order to advance Friendship integration,</p>
+      <p><strong>HAVE DECIDED</strong> to establish European Governews and to this end are publishing a common paper.</p>
+    </section>
 
-  </div>
+    <section class="deadlines" id="deadlines">
+      <h2>Contribution deadlines</h2>
+      <ol>
+        <li data-date="2027-03-19">
+          <span class="issue">Issue 1/27</span>
+          <time datetime="2027-03-19">19 March</time>
+          <span class="left">Friday 2027</span>
+          <span class="add"><a href="agenda-1-27.ics" aria-label="Put the deadline of issue 1/27 in my calendar">Put in my calendar</a> <a class="g" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=European%20Governews%3A%20deadline%20issue%201%2F27&amp;dates=20270319%2F20270320" target="_blank" rel="noopener noreferrer" aria-label="Add the deadline of issue 1/27 to Google Calendar">Google</a></span>
+        </li>
+        <li data-date="2027-06-25">
+          <span class="issue">Issue 2/27</span>
+          <time datetime="2027-06-25">25 June</time>
+          <span class="left">Friday 2027</span>
+          <span class="add"><a href="agenda-2-27.ics" aria-label="Put the deadline of issue 2/27 in my calendar">Put in my calendar</a> <a class="g" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=European%20Governews%3A%20deadline%20issue%202%2F27&amp;dates=20270625%2F20270626" target="_blank" rel="noopener noreferrer" aria-label="Add the deadline of issue 2/27 to Google Calendar">Google</a></span>
+        </li>
+        <li data-date="2027-09-24">
+          <span class="issue">Issue 3/27</span>
+          <time datetime="2027-09-24">24 September</time>
+          <span class="left">Friday 2027</span>
+          <span class="add"><a href="agenda-3-27.ics" aria-label="Put the deadline of issue 3/27 in my calendar">Put in my calendar</a> <a class="g" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=European%20Governews%3A%20deadline%20issue%203%2F27&amp;dates=20270924%2F20270925" target="_blank" rel="noopener noreferrer" aria-label="Add the deadline of issue 3/27 to Google Calendar">Google</a></span>
+        </li>
+        <li data-date="2027-12-17">
+          <span class="issue">Issue 4/27</span>
+          <time datetime="2027-12-17">17 December</time>
+          <span class="left">Friday 2027</span>
+          <span class="add"><a href="agenda-4-27.ics" aria-label="Put the deadline of issue 4/27 in my calendar">Put in my calendar</a> <a class="g" href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=European%20Governews%3A%20deadline%20issue%204%2F27&amp;dates=20271217%2F20271218" target="_blank" rel="noopener noreferrer" aria-label="Add the deadline of issue 4/27 to Google Calendar">Google</a></span>
+        </li>
+      </ol>
+      <a class="all" href="agenda.ics">Put all four in my calendar</a>
+    </section>
 
-  <script>
-    // Stars turn slowly all the time; every click adds one quick extra turn
-    const euCircle = document.getElementById('euCircle');
-    const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const SLOW = 360 / 40000;          // degrees per ms: one turn in 40 s
-    let angle = 0, extra = 0, last = performance.now();
+    <a class="submit" id="submit" href="layout/" aria-label="Submit your contribution">
+      <svg viewBox="-20 -30 800 420" aria-hidden="true"><g id="behind"></g><text x="380" y="262" text-anchor="middle">Submit</text><g id="before"></g></svg>
+    </a>
 
-    function spin(now){
-      const dt = Math.min(now - last, 100);   // no jump after a hidden tab
-      last = now;
-      const boost = extra * (1 - Math.exp(-dt / 300));
-      extra -= boost;
-      if(!calm.matches) angle = (angle + SLOW * dt + boost) % 360;
-      euCircle.style.transform = `rotate(${angle}deg)`;
-      requestAnimationFrame(spin);
-    }
-    requestAnimationFrame(spin);
-
-    document.addEventListener('click', () => { if(!calm.matches) extra += 360; }, { passive: true });
-
-    // ---- Pixel Europe map ----
-    // europe-map.png is the picture, MAP_RUNS says which country each pixel belongs to
-    // (0 = sea, 1 = land outside Europe, 2 and up = MAP_NAMES). Change both with tools/build-map.mjs.
-    // <map-data> written by tools/build-map.mjs
-    const MAP_W = 240, MAP_H = 208;
-    const MAP_NAMES = ["Russia","Norway","Finland","Iceland","Sweden","United Kingdom","Estonia","Latvia","Denmark","Belarus","Ireland","Lithuania","Germany","Poland","Ukraine","Netherlands","France","Belgium","Czechia","Luxembourg","Slovakia","Romania","Moldova","Austria","Hungary","Switzerland","Italy","Slovenia","Croatia","Serbia","Spain","Bosnia and Herzegovina","Bulgaria","Portugal","Montenegro","Kosovo","Turkey","Albania","North Macedonia","Greece","Cyprus","Malta","Andorra","Liechtenstein","San Marino","Monaco","Vatican City"];
-    const MAP_RUNS = "1:6,0:8,1:c,0:d,1:b,0:3t,2:3,0:7,2:17,1:3,0:c,1:1,0:1,1:2,0:2,1:2,0:k,1:3,0:3x,2:3,0:5,2:19,1:3,0:54,2:3,0:4,2:1a,1:2,0:5c,2:1a,0:29,3:1,0:33,2:1b,0:5d,2:1b,0:5d,2:1b,0:3z,3:1,0:2,3:2,0:1,3:1,0:y,2:1,0:7,2:1c,0:3x,3:1,0:4,3:2,0:1,3:4,0:t,2:5,0:5,2:1c,0:3x,3:2,0:1,3:1,0:1,3:2,0:1,3:5,0:r,2:7,0:3,2:1d,0:3u,3:1,0:1,3:3,0:1,3:1,0:1,3:2,0:1,3:4,0:u,2:4,0:5,2:1c,0:3t,3:1,0:1,3:4,0:1,3:6,0:6,2:3,0:o,2:3,0:6,2:1c,0:3u,3:a,4:1,3:4,0:1,3:1,2:2,0:6,2:3,0:i,2:2,0:6,2:1c,0:3s,3:3,0:1,3:6,4:5,3:2,2:1,3:1,2:e,0:f,2:2,0:6,2:1c,0:3p,3:2,0:2,3:9,4:6,3:1,2:i,0:d,2:4,0:3,2:1d,0:3n,3:2,0:2,3:a,4:7,2:o,0:8,2:1k,0:17,5:1,0:2f,3:3,0:1,3:a,4:6,3:1,2:q,0:9,2:1h,0:15,5:1,0:1,5:1,0:2e,3:1,0:1,3:2,0:1,3:a,4:7,2:r,0:8,2:1h,0:13,5:3,0:1,5:2,0:2b,3:i,4:6,2:s,0:7,2:1h,0:12,5:7,0:2b,3:8,4:2,3:7,4:7,2:s,0:8,2:1g,0:15,5:4,0:28,3:1,0:2,3:1,0:1,3:4,6:2,4:3,3:6,4:7,2:s,0:5,2:2,0:1,2:1g,0:16,5:2,0:3,5:1,0:25,3:1,0:3,3:6,6:2,4:f,2:s,0:3,2:1l,0:15,5:3,0:1,5:3,0:1,5:2,0:5,5:1,0:1u,3:4,0:2,3:6,6:3,4:g,2:q,0:3,2:1l,0:11,5:3,0:1,5:c,0:3,5:1,0:1v,3:7,6:1,3:3,6:6,4:f,2:o,0:3,2:1l,0:13,5:i,0:1v,3:2,0:3,3:2,6:b,4:e,2:n,0:3,2:1m,0:14,5:i,0:1t,3:1,0:3,3:4,6:b,4:e,2:5,0:2,2:f,0:4,2:1m,0:15,5:i,0:1u,3:4,6:1,3:1,6:b,4:e,2:7,0:4,2:9,0:5,2:1n,0:13,5:j,0:1u,3:4,6:f,4:c,2:a,0:g,2:1n,0:13,5:k,0:1t,3:4,6:f,4:c,2:b,0:f,2:1n,0:11,5:n,0:1s,3:3,6:g,4:d,2:c,0:e,2:1m,0:14,5:k,0:1s,3:3,6:h,4:d,2:c,0:e,2:1l,0:14,5:j,0:1t,3:4,6:g,4:e,2:c,0:d,2:1l,0:15,5:h,0:1s,3:5,6:h,4:e,2:c,0:5,2:3,0:5,2:1l,0:15,5:g,0:1t,3:5,6:h,4:f,2:b,0:2,2:1,0:2,2:1t,0:16,5:e,0:1t,3:5,6:i,4:f,2:c,0:4,2:1t,0:17,5:3,0:3,5:1,0:1y,3:6,6:j,4:e,2:c,0:6,2:1r,0:3d,3:1,0:1,3:3,6:k,4:d,2:d,0:8,2:1o,0:3c,3:4,6:i,0:1,6:1,0:4,4:c,2:d,0:7,2:1o,0:3c,3:4,6:i,0:7,4:a,2:h,0:4,2:1o,0:3b,3:5,6:h,0:8,4:c,2:27,0:3b,3:5,6:h,0:7,4:1,0:1,4:b,2:27,0:3a,3:6,6:h,0:8,4:c,2:27,0:3c,3:4,6:g,0:8,4:f,2:25,0:39,3:6,6:h,0:8,4:f,2:25,0:38,3:7,6:i,0:6,4:g,2:25,0:38,3:6,6:j,0:6,4:g,2:25,0:37,3:8,6:h,0:6,4:j,2:23,0:36,3:9,6:h,0:6,4:k,2:22,0:35,3:a,6:h,0:5,4:m,2:21,0:35,3:7,6:j,0:5,4:n,2:21,0:31,3:1,0:2,3:3,0:1,3:3,6:j,0:6,4:n,2:21,0:31,3:3,0:1,3:1,0:1,3:4,6:h,0:8,4:n,2:21,0:1x,a:2,0:13,3:8,6:i,0:6,4:o,2:22,0:30,3:a,6:h,0:7,4:o,2:22,0:2y,3:2,0:1,3:a,6:g,0:7,4:o,2:22,0:2x,3:d,6:f,0:9,4:n,2:23,0:1w,a:1,0:y,3:3,0:1,3:b,6:f,0:9,4:n,2:23,0:2u,3:1,0:1,3:e,6:e,0:a,4:m,2:24,0:2t,3:i,6:e,0:9,4:m,2:24,0:2s,3:j,6:d,0:b,4:k,2:25,0:2r,3:3,0:1,3:g,6:d,0:b,4:k,2:25,0:2s,3:j,6:e,0:a,4:j,2:26,0:2s,3:j,6:d,0:c,4:i,2:26,0:2r,3:l,6:c,0:c,4:h,0:2,2:25,0:2a,7:1,0:l,3:1,0:1,3:e,6:c,0:b,4:g,0:6,2:1,0:1,2:21,0:29,7:1,0:h,3:5,0:1,3:f,6:c,0:c,4:d,0:b,2:20,0:28,7:2,0:h,3:k,6:d,0:b,4:c,0:a,2:23,0:29,7:1,0:i,3:j,6:e,0:c,4:8,0:b,2:24,0:2r,3:3,0:2,3:g,6:f,0:5,4:1,0:6,4:1,0:1,4:3,0:b,2:25,0:2r,3:2,0:1,3:i,6:g,0:d,4:1,0:d,2:25,0:2r,3:k,6:i,0:j,8:7,2:25,0:2r,3:k,6:j,0:f,8:a,2:25,0:2r,3:1,0:1,3:h,6:j,0:f,8:b,2:25,0:1s,7:1,0:9,7:1,0:o,3:i,6:j,0:f,8:b,2:26,0:1q,7:3,0:4,7:6,0:o,3:1,0:1,3:g,6:i,0:1,6:1,0:b,8:1,0:2,8:c,2:25,0:1r,7:1,0:3,7:7,0:r,3:d,0:1,3:2,6:j,0:c,8:2,0:1,8:c,2:25,0:1v,7:6,0:q,3:1,0:2,3:b,0:3,3:1,6:i,0:f,8:1,0:1,8:b,2:25,0:1u,7:5,0:s,3:c,0:5,6:i,0:e,8:3,0:1,8:2,0:1,8:9,2:24,0:1o,7:1,0:1,7:2,0:2,7:5,0:t,3:a,0:6,6:g,0:f,8:3,0:5,8:9,2:24,0:1o,7:1,0:2,7:1,0:1,7:5,0:1,7:2,0:r,3:9,0:7,6:g,0:n,9:4,8:5,2:24,0:1s,7:1,0:1,7:b,0:p,3:6,0:8,6:g,0:m,9:6,8:2,9:2,2:24,0:1t,7:c,0:p,3:4,0:a,6:g,0:n,9:a,2:23,0:1s,7:c,0:15,6:f,0:6,6:1,0:9,9:2,0:5,9:a,2:23,0:1q,7:1,0:1,7:1,0:1,7:a,0:15,6:f,0:5,6:1,0:9,9:4,0:4,9:a,2:23,0:1r,7:1,0:1,7:a,0:12,a:1,0:4,6:e,0:4,6:2,0:9,9:5,0:3,9:c,2:21,0:1s,7:a,0:11,a:3,0:4,6:e,0:5,6:1,0:8,9:l,2:21,0:1s,7:8,0:13,a:3,0:4,6:e,0:5,6:1,0:8,9:m,2:20,0:1p,7:2,0:3,7:7,0:z,a:5,0:6,6:d,0:e,9:l,b:1,2:2,b:2,2:2,b:1,2:1t,0:1p,7:1,0:1,7:1,0:2,7:4,0:11,a:2,0:1,a:3,0:6,6:e,0:d,9:b,d:1,9:9,b:5,2:1,b:4,2:1r,0:1i,c:1,0:2,c:1,0:6,7:1,0:1,7:8,0:x,a:6,0:7,6:b,0:1,6:1,0:d,9:3,d:c,9:6,b:a,2:1r,0:1i,c:2,0:1,c:1,7:1,0:3,7:1,0:3,7:8,0:w,a:7,0:8,6:a,0:f,9:1,d:f,9:2,b:e,2:1q,0:1g,c:5,7:4,0:4,7:a,0:v,a:9,0:5,6:b,0:f,d:i,b:e,2:1q,0:1i,c:1,7:6,0:3,7:b,0:v,a:8,0:6,6:9,0:h,d:i,b:e,2:1q,0:1c,c:2,0:2,c:2,7:8,0:2,7:b,0:v,a:7,0:5,a:2,6:6,0:l,d:h,b:f,2:1p,0:1b,c:7,7:8,0:3,7:3,0:2,7:5,0:v,a:6,0:1,a:1,0:2,a:1,0:1,a:2,0:1,6:4,0:m,d:g,b:h,2:1o,0:1b,c:8,7:1,c:1,7:4,0:8,7:6,0:v,a:5,0:4,a:5,0:1,6:4,0:l,d:g,b:j,2:1l,1:2,0:1a,c:c,7:3,0:7,7:8,0:v,a:3,0:1,a:3,0:1,a:4,0:2,6:4,0:m,2:2,d:d,b:k,2:1l,1:1,0:1b,c:c,0:5,7:1,0:3,7:8,0:v,a:7,0:1,a:4,0:q,2:1,0:1,2:6,d:9,b:n,2:1i,1:1,0:1b,c:c,0:a,7:8,0:u,a:3,0:2,a:2,0:3,a:1,0:9,a:1,0:g,2:9,d:9,b:o,2:1h,1:1,0:1c,c:b,0:b,7:8,0:t,a:5,0:5,a:1,0:1,a:1,0:h,f:2,0:5,2:9,d:8,b:1,d:1,b:m,2:1i,1:1,0:1b,c:b,0:b,7:9,0:u,e:3,0:4,a:2,0:i,f:4,0:4,2:9,f:2,d:6,b:p,2:1i,1:1,0:1a,c:c,0:b,7:9,0:u,e:4,0:a,e:1,0:a,f:7,0:2,f:d,d:4,b:n,2:1m,0:19,c:d,0:5,7:1,0:4,7:a,0:t,e:6,0:2,e:1,0:4,e:1,0:1,e:1,0:9,f:o,b:r,2:1l,0:17,c:1,0:1,c:d,0:6,7:f,0:t,e:7,0:4,e:3,0:8,f:q,b:r,2:7,g:2,2:1c,0:17,c:e,0:6,7:g,0:t,e:6,0:3,e:8,0:2,f:u,b:r,2:4,g:5,2:1b,0:17,c:e,0:7,7:f,0:u,e:g,f:w,b:r,2:3,g:7,2:1a,0:17,c:d,0:8,7:f,0:l,h:1,0:1,e:3,0:2,e:j,0:1,f:v,b:q,g:9,2:1b,0:18,c:5,0:f,7:e,0:k,h:3,0:1,e:3,0:2,e:j,f:w,b:o,g:c,2:1a,0:1r,7:j,0:e,h:6,e:o,f:w,b:o,g:g,2:16,0:1n,7:o,0:c,h:7,e:o,f:v,b:p,g:h,2:7,g:1,2:x,0:1n,7:o,0:a,h:9,e:n,f:v,b:q,g:h,2:6,g:3,2:2,g:2,2:1,g:2,2:1,g:1,2:n,0:1q,7:l,0:a,h:8,e:p,f:u,b:k,g:1,b:3,g:1,b:1,g:i,2:1,g:h,2:m,0:1s,7:j,0:a,h:7,e:r,f:v,b:5,g:7,b:2,g:3,b:1,g:16,2:m,0:1s,7:2,0:2,7:e,0:a,h:9,e:q,f:v,b:2,g:1l,2:n,0:1q,7:2,0:2,7:e,0:b,h:a,e:q,f:v,b:2,g:1m,2:m,0:1o,7:k,0:a,h:a,e:r,f:v,g:1n,2:n,0:1o,7:j,0:b,h:7,e:u,f:w,g:1n,2:m,0:1m,7:n,0:8,h:9,e:t,f:w,g:1o,2:l,0:1l,7:7,0:3,7:4,0:1,7:8,0:6,j:3,h:2,j:3,h:4,e:t,f:x,g:1n,2:l,0:1l,7:1,0:4,7:1,0:8,7:1,0:4,7:1,0:5,i:3,j:b,h:1,e:v,f:w,g:1n,2:l,0:29,i:4,j:b,h:1,e:w,f:w,g:1l,2:m,0:29,i:6,j:9,h:1,e:t,k:1,e:1,f:w,g:1k,2:o,0:29,i:6,j:a,e:t,k:4,f:t,g:1l,2:o,0:29,i:7,j:9,e:q,k:b,f:o,g:1l,2:p,0:1w,i:1,0:a,i:b,j:8,e:o,k:b,f:2,k:1,f:m,g:1l,2:3,0:1,2:l,0:1w,i:2,0:6,i:e,j:6,l:1,e:n,k:e,f:2,k:2,f:j,g:1m,2:1,0:2,2:m,0:1x,i:2,0:4,i:h,j:4,l:1,e:m,k:l,f:h,g:1l,0:3,2:n,0:1x,i:o,j:3,l:2,e:m,k:m,f:f,g:1k,0:4,2:n,0:1l,i:6,0:6,i:p,j:2,l:2,e:m,k:n,f:8,m:3,f:3,g:1j,0:4,2:o,0:1l,i:7,0:5,i:t,e:m,k:l,m:5,f:2,m:8,f:2,g:1h,0:4,2:p,0:1m,i:14,e:n,k:j,m:g,g:i,o:4,g:v,0:9,2:m,0:1l,i:17,e:m,k:i,m:g,g:g,n:1,o:9,g:q,0:9,2:n,0:1l,i:1b,e:j,k:g,m:h,g:f,n:3,o:8,g:p,0:9,2:o,0:1o,i:18,e:k,k:5,p:4,k:1,p:1,k:2,m:d,q:1,m:1,q:1,m:2,g:f,n:5,o:7,g:p,0:9,2:o,0:1q,i:15,e:m,k:3,p:8,m:d,q:8,g:b,n:7,o:8,g:m,0:b,2:o,0:1r,i:13,e:l,p:d,m:c,q:a,g:1,n:7,g:1,n:9,o:8,g:9,0:1,g:1,0:1,g:9,0:c,2:n,0:1s,i:12,e:l,p:d,m:a,q:c,n:j,o:8,g:6,0:2,g:d,0:9,2:p,0:1u,i:10,e:j,p:g,m:6,q:d,n:n,o:7,g:3,0:4,g:5,0:3,g:5,0:5,g:2,0:1,2:q,0:1t,i:11,e:j,p:g,q:2,m:4,q:d,n:n,o:8,g:2,0:b,g:8,0:1,g:3,0:3,2:p,0:1t,i:10,e:l,p:d,q:l,n:o,o:3,g:6,0:a,g:d,0:5,2:1,0:1,2:l,0:1t,i:10,r:7,e:b,p:2,e:1,p:e,q:j,n:p,o:3,g:6,0:9,g:b,0:f,2:d,1:3,0:1t,i:y,r:a,p:2,e:1,p:2,e:2,p:j,q:k,n:p,o:3,g:5,0:a,g:a,0:i,2:5,1:9,0:1u,i:w,r:a,19:1,p:q,q:j,n:q,o:3,g:4,0:f,g:5,0:l,2:1,1:b,0:1w,i:t,r:c,p:q,q:j,n:q,o:2,g:4,0:g,g:4,0:p,1:1,0:1,1:7,0:1v,i:u,r:d,p:1,r:1,p:3,s:4,p:e,t:2,q:j,n:r,o:1,g:5,0:f,g:3,0:v,1:4,0:1v,i:t,r:g,s:7,p:d,t:3,q:i,n:s,g:4,n:2,0:f,g:3,0:w,1:3,0:1w,i:r,r:1,i:2,r:d,s:d,p:5,t:5,u:2,q:g,n:z,0:1e,1:3,0:1w,i:r,r:1,i:2,r:5,s:1,r:3,s:1,r:3,s:d,t:9,u:4,q:a,v:3,n:11,0:1f,1:2,0:1v,i:v,r:5,s:2,r:2,s:h,t:8,u:6,q:7,v:6,n:z,0:1h,1:1,0:1u,i:x,r:1,s:o,t:8,u:8,q:4,u:1,v:7,n:w,0:1j,1:1,0:1u,i:w,s:q,t:7,u:e,v:7,n:x,0:1h,1:2,0:1u,i:w,s:o,0:3,t:6,u:f,v:8,n:u,0:1i,1:2,0:11,w:4,0:p,i:x,s:k,0:5,u:1,t:1,u:l,v:8,n:t,0:1h,1:3,0:x,w:a,0:m,i:x,s:l,0:5,u:3,0:1,u:8,x:2,u:2,x:1,u:1,x:1,u:3,v:9,n:t,0:1g,1:4,0:w,w:f,0:i,i:w,s:m,0:6,u:2,0:1,u:5,x:c,u:1,x:1,v:b,n:1,v:2,n:f,y:6,n:2,0:1f,1:5,0:x,w:g,0:g,i:x,s:m,0:5,u:1,0:1,u:1,0:2,u:3,x:e,v:d,n:f,y:a,0:1d,1:6,0:y,w:h,0:d,i:y,s:l,0:b,u:3,x:e,v:e,n:d,y:b,0:19,1:a,0:x,w:n,0:8,i:y,s:l,0:b,u:4,x:d,v:d,y:2,n:b,y:a,0:t,1:1,0:g,1:b,0:x,w:r,0:3,i:z,s:6,0:2,s:d,0:b,u:5,x:d,v:c,y:n,0:q,1:8,0:3,1:1,0:3,1:1,0:2,1:d,0:w,w:v,i:12,s:2,0:5,s:c,0:b,u:4,x:c,v:d,y:n,0:m,1:z,0:w,z:3,w:t,i:10,s:2,0:8,s:b,0:9,u:6,x:c,v:d,y:m,0:l,1:10,0:w,z:3,w:u,i:k,0:1,i:d,1b:1,0:b,s:8,1a:1,s:2,0:b,u:4,x:b,v:e,y:k,0:k,1:12,0:w,z:9,w:p,i:i,0:4,i:a,0:d,s:d,0:a,u:4,x:8,10:2,v:f,y:j,0:j,1:13,0:w,z:9,w:r,i:e,0:9,i:6,0:e,s:e,0:d,u:2,x:5,10:4,v:4,11:2,v:7,y:l,0:i,1:13,0:w,z:a,w:w,i:7,0:c,i:3,0:g,s:d,0:b,u:1,0:2,u:1,x:5,10:6,v:2,11:3,v:5,y:n,0:g,1:14,0:w,z:a,w:x,18:1,i:5,0:v,s:e,0:d,u:1,0:1,x:3,10:8,11:6,v:3,y:j,12:2,y:1,12:1,0:f,1:15,0:v,z:9,w:10,i:5,0:q,i:1,0:5,s:d,0:g,u:1,x:2,10:6,11:7,v:3,y:h,12:7,0:d,1:16,0:v,z:8,w:17,0:p,i:1,0:2,s:2,0:1,s:d,0:i,x:1,10:4,13:3,11:5,v:2,14:2,y:h,12:9,0:6,1:1b,0:u,z:9,w:16,0:n,i:4,0:6,s:d,0:i,10:4,13:4,11:4,14:6,y:e,15:2,12:b,1:1e,0:u,z:9,w:17,0:m,i:4,0:6,s:e,0:j,10:1,13:6,14:9,y:e,15:2,12:a,0:1,1:1e,0:u,z:8,w:17,0:n,i:4,0:9,s:c,0:j,10:1,13:5,14:a,y:4,15:3,y:4,15:3,12:6,0:8,1:1c,0:t,z:9,w:15,0:p,i:4,0:9,s:d,0:k,13:4,14:a,y:3,15:b,12:5,0:6,1:1f,0:s,z:a,w:13,0:r,i:3,0:c,1c:1,s:f,0:f,13:3,14:a,15:f,12:5,0:7,1:1e,0:r,z:a,w:10,0:w,i:2,0:d,s:e,0:f,13:5,14:9,15:7,0:1,15:1,0:5,12:3,0:5,1:1j,0:q,z:9,w:10,0:y,i:2,0:d,s:f,0:f,13:4,14:6,15:a,0:1,15:1,0:7,12:1,0:1,1:1n,0:q,z:9,w:10,0:1f,s:f,0:d,13:5,14:4,15:9,0:b,12:1,1:1o,0:p,z:2,0:1,z:7,w:y,0:x,s:1,0:2,s:2,0:j,s:e,0:a,13:6,15:c,0:9,12:1,0:1,1:1p,0:q,z:a,w:w,0:10,s:4,0:i,s:f,0:8,13:7,15:7,0:2,15:3,0:2,15:1,0:8,1:1p,0:q,z:a,w:v,0:z,s:6,0:k,s:g,0:6,13:5,15:8,0:3,15:1,0:1,15:1,0:5,15:1,0:4,1:1p,0:r,z:8,w:v,0:10,s:7,0:l,s:9,0:1,s:5,0:4,13:6,15:8,0:g,1:2,0:1,1:1m,0:r,z:7,w:w,0:11,s:6,0:m,s:8,0:4,s:3,0:5,13:4,15:9,0:h,1:1n,0:r,z:7,w:v,0:d,w:2,0:4,w:1,0:i,s:5,0:n,s:7,0:6,s:2,0:6,13:2,15:b,0:d,15:3,0:1,1:1m,0:r,z:8,w:u,0:c,w:4,0:m,s:5,0:q,s:4,0:d,15:1,0:1,13:1,15:c,0:d,15:2,0:1,1:1m,0:r,z:7,w:v,0:d,w:3,0:m,s:5,0:q,s:4,0:f,15:c,0:1,15:1,0:2,15:1,0:d,1:15,0:1,1:f,0:q,z:7,w:w,0:12,s:5,0:r,s:3,0:g,15:c,0:6,15:1,0:a,1:14,0:2,1:f,0:q,z:6,w:y,0:5,w:2,0:t,s:6,0:r,s:5,0:f,15:a,0:1,15:2,0:b,15:1,0:1,1:16,0:2,1:f,0:p,z:7,w:y,0:10,s:6,0:s,s:4,0:i,15:8,0:2,15:3,0:8,15:1,0:1,1:11,0:6,1:g,0:t,z:3,w:v,0:14,s:2,0:v,s:5,0:g,15:f,0:d,1:w,0:8,1:f,0:z,w:s,0:14,s:2,0:v,s:3,0:j,15:d,0:e,1:w,0:8,1:f,0:z,w:r,0:22,s:2,0:k,15:1,0:2,15:1,0:5,15:4,0:3,15:1,0:8,15:1,0:1,1:v,0:9,1:f,0:10,w:p,0:22,s:3,0:h,15:1,0:3,15:6,0:1,15:2,0:2,15:1,0:4,15:1,0:4,15:1,0:5,1:f,0:7,1:7,0:a,1:f,0:10,w:n,0:1,w:1,0:22,s:3,0:l,15:8,0:9,15:1,0:a,1:e,0:8,1:4,0:d,1:e,0:10,w:l,0:23,s:5,0:j,15:1,0:2,15:9,0:7,15:1,0:a,1:1,0:3,1:b,0:p,1:e,0:10,w:8,0:3,w:9,0:1t,s:1,0:1,s:2,0:4,s:4,0:1,s:2,0:o,15:6,0:1,15:2,0:9,15:1,0:7,15:1,0:1,1:3,0:4,1:6,0:h,16:1,0:8,1:d,0:11,w:3,0:b,w:2,0:1,w:1,0:1t,s:d,0:s,15:5,0:c,15:1,0:1,15:1,0:e,1:4,0:h,16:2,0:9,1:d,0:12,w:1,0:29,s:c,0:t,15:6,0:n,15:1,0:m,16:5,0:9,1:d,0:3e,s:a,0:t,15:7,0:l,15:2,0:m,16:5,0:9,1:d,0:11,1:2,0:2d,s:8,0:u,15:1,0:1,15:2,0:1,15:1,0:l,15:1,0:l,16:6,0:a,1:d,0:10,1:4,0:11,1:2,0:1,1:4,0:9,1:1,0:b,1:3,0:1,1:1,0:g,s:7,0:y,15:1,0:17,16:5,0:b,1:d,0:z,1:5,0:r,1:k,0:3,1:9,0:4,1:7,0:3,1:1,0:f,s:4,0:27,16:2,0:d,1:d,0:z,1:6,0:o,1:19,0:1,1:3,0:f,s:3,0:2m,1:e,0:y,1:9,0:i,1:1,0:2,1:1d,0:35,1:e,0:x,1:h,0:8,1:1i,0:36,1:e,0:w,1:j,0:5,1:1j,0:1p,15:1,0:3,15:2,0:2,15:1,0:2,15:1,0:16,1:e,0:w,1:27,0:1o,15:c,0:17,1:e,0:v,1:29,0:h,17:1,0:1b,15:2,0:1b,1:e,0:r,1:2e,0:35,1:e,0:m,1:2j,0:35,1:e";
-    // </map-data>
-
-    const c = document.getElementById('euMap');
-    const ctx = c.getContext('2d');
-    const cells = MAP_RUNS.split(',').flatMap(r => {
-      const [id, n] = r.split(':').map(v => parseInt(v, 36));
-      return Array(n).fill(id - 2);
-    });
-    const picture = new Image();
-
-    function draw(highlight){
-      ctx.drawImage(picture, 0, 0);
-      if(highlight < 0) return;
-      ctx.fillStyle = 'rgba(255,204,0,.74)';         // gold, with the terrain showing through
-      cells.forEach((id, i) => { if(id === highlight) ctx.fillRect(i % MAP_W, Math.floor(i / MAP_W), 1, 1); });
-    }
-    picture.onload = () => draw(current);
-    picture.src = 'europe-map.png';
-
-    function cellAt(x, y){
-      return x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? -1 : Math.max(-1, cells[y * MAP_W + x]);
-    }
-
-    // hover / tap on a European country turns it gold and shows its name
-    const caption = document.getElementById('mapCaption');
-    let current = -1;
-    function pick(ev){
-      const r = c.getBoundingClientRect();
-      const x = Math.floor((ev.clientX - r.left) / r.width * MAP_W);
-      const y = Math.floor((ev.clientY - r.top) / r.height * MAP_H);
-      const id = cellAt(x, y);
-      if(id === current) return;
-      current = id;
-      draw(id);
-      caption.textContent = id < 0 ? 'Europe' : MAP_NAMES[id];
-    }
-    c.addEventListener('pointermove', pick);
-    c.addEventListener('pointerdown', pick);
-    // touch fires pointerleave as soon as the finger lifts: keep the tapped country then
-    c.addEventListener('pointerleave', ev => { if(ev.pointerType === 'touch') return; current = -1; draw(-1); caption.textContent = 'Europe'; });
-  </script>
+    <section class="contact" id="contact">
+      <h2>Contact</h2>
+      <a class="mail" id="mail"><span>everythingnothingistitute</span><span>[at] gmail.com</span></a>
+      <p><strong>European Governews</strong> is produced and distributed by the <strong>Everything and Nothing Istitute Publishing Division</strong></p>
+    </section>
+  </main>
+  <script src="site.js"></script>
 </body>
 </html>
