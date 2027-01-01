@@ -66,7 +66,8 @@ function rows_(name) {
 var issueKey_ = function (s) { var m = String(s).trim().match(/^0?(\d{1,2})\/(?:20)?(\d{2})$/); return m ? m[1] + '/' + m[2] : ''; };
 
 /** Reads the contact list (the first tab that is not ours): an address, the name left of it, an x per issue.
- *  The word "reader" in any cell of a row: gets the magazine, but is not asked to contribute. */
+ *  "reader" in column R: gets the magazine, but is not asked to contribute. Empty: an author.
+ *  The word is found in any column, so it still works when a new issue column moves R to the right. */
 function people_() {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(function (s) { return ['Emails', 'Sent'].indexOf(s.getName()) < 0; })[0];
   var all = sh.getDataRange().getDisplayValues(), head = all[0].map(issueKey_), seen = {}, people = [];
@@ -226,7 +227,7 @@ textarea{resize:vertical} .two{display:grid;grid-template-columns:1fr 1fr;gap:10
 <div class="two"><label>Button <input id="Button"></label><label>Link <input id="Link"></label></div>
 <label>Signature <textarea id="Signature" rows="4"></textarea></label>
 <div class="row"><button id="save">Save text</button><button id="fresh">New email</button></div>
-<h2>Who gets it</h2><div class="row"><button id="all">All authors</button><button id="both">Authors and readers</button><button id="missing">Not contributed yet</button><button id="none">Nobody</button></div><div id="who"></div><p class="hint">Readers are ticked by themselves only for the email "New edition". To mark one, write "reader" in any empty cell of the row in the contact list.</p>
+<h2>Who gets it</h2><div class="row"><button id="all">All authors</button><button id="both">Authors and readers</button><button id="missing">Not contributed yet</button><button id="none">Nobody</button></div><div id="who"></div><p class="hint">Readers are ticked by themselves only for the email "New edition". Everybody can be one: write "reader" in column R of the contact list. Empty = author.</p>
 <form id="form"><input type="hidden" name="data" id="data"><label>Attachment (up to 18 MB) <input type="file" name="file" id="file"></label></form>
 <div id="msg" role="status"></div><div class="row"><button id="test">Send test to us</button><button id="go" class="go">Send</button></div>
 </div><div id="right"><div id="subject"></div><iframe id="view" sandbox title="Preview"></iframe></div></main><script>
