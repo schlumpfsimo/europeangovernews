@@ -17,6 +17,7 @@ button,.btn,.drop{ position:relative; display:inline-block; margin:0; padding:12
 button:hover,.btn:hover,.drop:hover,.drop.over{ background:var(--star); color:var(--blue); border-color:var(--blue); } .yellow button:hover{ background:var(--blue); color:#fff; } button:disabled{ opacity:.3; pointer-events:none; }
 .btn input,.drop input{ position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; } .btn:focus-within,.drop:focus-within{ outline:4px solid var(--star); outline-offset:3px; }
 .drop{ display:block; padding:max(22px,2.4vw); border-style:dashed; text-align:center; font:900 clamp(24px,3vw,52px)/1 "EGN Big",Arial,sans-serif; letter-spacing:-.03em; }
+.ten{ margin:8px 0 0; }
 .photos{ list-style:none; margin:16px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:20px; }
 .photos img{ display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:rgba(128,128,128,.16); } .photos input:not([type=file]){ margin-top:0; font-size:17px; padding:9px 11px; } .photos input.empty{ background:#fff3bf; }
 .tools{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; } .tools button{ padding:7px 12px; font-size:16px; }

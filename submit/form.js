@@ -34,7 +34,7 @@ function photos(p){
     for (const f of files) try { p.photos.push(await readPhoto(f)); } catch { bad.push(f.name); }
     say(bad.length ? `This browser cannot read: ${bad.join(', ')}. Save them as JPEG and try again.` : '', true); draw(); later();
   });
-  draw(); return h('div', '', drop, list);
+  draw(); return h('div', '', drop, h('p', 'ten', 'Your ten best are enough.'), list);
 }
 function drawReport(){
   const p = entry.report;

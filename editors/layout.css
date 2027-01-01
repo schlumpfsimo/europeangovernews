@@ -32,6 +32,12 @@ button:disabled{ opacity:.35; cursor:default; }
 .photos img,.block.pic>img{ width:84px; height:84px; object-fit:cover; cursor:grab; }
 .photos input,.block.pic input,.block.pic select{ margin:0 0 6px; padding:6px 8px; font-size:14px; }
 .acquis li{ padding-bottom:8px; } .acquis li+li{ border-top:1px solid var(--line); padding-top:12px; }
+.pool{ list-style:none; margin:0 0 10px; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.pick{ border:2px solid var(--line); overflow:hidden; } .pick:hover,.pick.on{ border-color:var(--blue); } .pick.on{ background:#fff6cc; }
+.pick img{ display:block; width:100%; aspect-ratio:1; object-fit:cover; cursor:grab; } .pick button{ display:block; width:100%; padding:7px; border:0; background:none; text-align:left; font-weight:400; font-size:13px; line-height:1.3; }
+.pick strong,.pick span,.pick em{ display:block; overflow-wrap:anywhere; } .pick span{ color:var(--ink); } .pick em{ font-style:normal; color:#59616d; } .pick .free{ color:#a11; }
+.choices{ grid-column:1/-1; padding:12px; background:#fff6cc; border:2px solid var(--blue); } .choices select{ margin:10px 0; } .choices .hint{ margin-bottom:8px; }
+#poolWho{ width:auto; margin:0; }
 .tray{ margin-bottom:12px; } .tray.over{ background:#fff6cc; }
 .story{ font-size:14px; }
 .block{ border-left:3px solid var(--line); padding-left:10px; }

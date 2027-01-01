@@ -2,7 +2,7 @@
 // The editors' tool: lays out an issue from contribution files. common.js is loaded first.
 let issue = newIssue(), editing = null;               // editing: the part that is open
 const current = () => editing;
-const keep = () => store('readwrite', s => s.put({ ...issue, ...eachSpecial(issue, noUrl), editorial: bare(issue.editorial), parts: issue.parts.map(bare) }, 'issue'));
+const keep = () => store('readwrite', s => s.put({ ...issue, ...eachSpecial(issue, noUrl), spare: issue.spare.map(noUrl), editorial: bare(issue.editorial), parts: issue.parts.map(bare) }, 'issue'));
 
 // ---------------------------------------------------------------- paper
 const NS = 'http://www.w3.org/2000/svg';
@@ -270,7 +270,7 @@ function render(){
   fitPreview(); box.scrollTop = top; $('measure').replaceChildren();
 }
 function fitPreview(){ const w = $('preview').clientWidth - 44; document.documentElement.style.setProperty('--s', Math.min(1, w / (210 * 96 / 25.4))); }
-let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { render(); keep(); }, 400); };
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { render(); keep(); listPool(); }, 400); };
 const now = () => { clearTimeout(timer); render(); };
 // ---------------------------------------------------------------- forms
 const FIELDS = { fSection:'section', fTitle:'title', fSubtitle:'subtitle', fAuthor:'author', fSide:'side', fColumns:'columns', fPerPage:'perPage' };
@@ -291,13 +291,18 @@ function change(fn){                                   // every step that can be
   if (focus){ const a = $('story').querySelectorAll('.block')[focus[0]]?.querySelector('textarea'); if (a){ a.focus(); a.setSelectionRange(focus[1], focus[1]); } }
 }
 on('undo', 'click', () => { const u = undo.pop(); if (!u || u.p !== current()) return; u.p.blocks = u.blocks; u.p.photos = u.photos; listStory(); listPhotos(); later(); });
+const copyOf = (f, who) => ({ ...f, who: f.who || who || '' });
+// photos taken out of a contribution stay in the photo picker
+const putAside = (f, p) => { if (!issue.spare.some(x => x.data === f.data)) issue.spare.push(copyOf(f, p.author)); };
+const holds = (p, f) => p.photos.includes(f) || p.blocks.some(b => b.f === f);
 function placePhoto(f, at){
   change(p => {
+    if (!holds(p, f)) f = copyOf(f);                   // from the picker: a second copy, the first stays where it is
     const from = p.blocks.findIndex(b => b.f === f), old = from >= 0 ? p.blocks.splice(from, 1)[0] : { t:'img', f, size:1 };
     p.photos = p.photos.filter(x => x !== f); p.blocks.splice(from >= 0 && from < at ? at - 1 : at, 0, old);
   });
 }
-const toCollage = f => change(p => { p.blocks = p.blocks.filter(b => b.f !== f); if (!p.photos.includes(f)) p.photos.push(f); });
+const toCollage = f => change(p => { if (!holds(p, f)) f = copyOf(f); p.blocks = p.blocks.filter(b => b.f !== f); if (!p.photos.includes(f)) p.photos.push(f); });
 async function readAll(files){
   const good = [], bad = []; say('Reading photos…');
   for (const f of files) try { good.push(await readPhoto(f)); } catch { bad.push(f.name); }
@@ -365,7 +370,7 @@ function photoBlock(b, i){
   size.value = p.columns === 1 ? 1 : b.size >= p.columns ? 3 : b.size; size.addEventListener('change', () => change(() => { b.size = +size.value; }));
   return h('div', 'block pic', thumb(b.f), h('div', '', captionField(b.f), size, h('div', 'tools',
     button('↑', 'Move photo up', () => placePhoto(b.f, i - 1), !i), button('↓', 'Move photo down', () => placePhoto(b.f, i + 2), i === p.blocks.length - 1),
-    button('To collage', '', () => toCollage(b.f)), button('Remove', 'Remove photo', () => change(q => { q.blocks.splice(i, 1); })))));
+    button('To collage', '', () => toCollage(b.f)), button('Remove', 'Remove photo', () => change(q => { putAside(b.f, q); q.blocks.splice(i, 1); })))));
 }
 function listStory(){
   const p = current(); if (!p) return;
@@ -383,7 +388,7 @@ function listPhotos(){
   const redo = fn => () => change(fn);
   $('photos').replaceChildren(...p.photos.map((f, i) => h('li', '', thumb(f), h('div', '', captionField(f), h('div', 'tools',
     button('↑', `Move photo ${i + 1} up`, redo(q => { move(q.photos, i, -1); }), !i), button('↓', `Move photo ${i + 1} down`, redo(q => { move(q.photos, i, 1); }), i === p.photos.length - 1),
-    button('Remove', `Remove photo ${i + 1}`, redo(q => { q.photos.splice(i, 1); })))))));
+    button('Remove', `Remove photo ${i + 1}`, redo(q => { putAside(f, q); q.photos.splice(i, 1); })))))));
 }
 dropOn($('tray'), (f, files) => f ? toCollage(f) : addFiles(files));
 
@@ -434,7 +439,7 @@ function edit(p){ editing = p; $('formTitle').textContent = p === issue.editoria
 function show(){
   clearTimeout(timer); editing = null; say('');
   { $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; $('issueBirthdays').value = issue.birthdays; listSpecials(); listParts(); }
-  fill(); render();
+  fill(); render(); listPool();
 }
 function setTitle(key, step, low, high){ const p = current(); if (!p) return; p[key] = Math.min(high, Math.max(low, p[key] + step)); showTitleSet(); later(); }
 function showTitleSet(){ const p = current(); if (!p || !$('titleSet')) return; $('sizeNow').textContent = p.titleSize + ' %'; $('spaceNow').textContent = (p.titleSpace > 0 ? '+' : '') + p.titleSpace; }
@@ -447,6 +452,38 @@ on('issueDate', 'input', () => { issue.date = $('issueDate').value; later(); });
 
 on('issueBirthdays', 'input', () => { issue.birthdays = $('issueBirthdays').value; later(); });
 on('issueImprint', 'input', () => { issue.imprint = $('issueImprint').value; later(); });
+// ---- the photo picker: every photo from every contribution, to use anywhere
+let picked = null, poolOpen = false;                   // picked: the data of the photo whose choices are shown
+function pool(){                                       // one entry per photo, with all the places where it stands
+  const all = new Map(), add = (f, who, place) => { if (!f) return; const e = all.get(f.data) || { f, who:'', caption:'', places:[] }; e.who ||= f.who || who; e.caption ||= f.caption; if (place && !e.places.includes(place)) e.places.push(place); all.set(f.data, e); };
+  for (const p of issue.parts){ const name = oneLine(p.title) || p.author; p.blocks.forEach(b => b.f && add(b.f, p.author, `in the text of ${name}`)); p.photos.forEach(f => add(f, p.author, `photo page, ${name}`)); }
+  issue.editorial.blocks.forEach(b => b.f && add(b.f, 'Editorial', 'Editorial')); issue.editorial.photos.forEach(f => add(f, 'Editorial', 'Editorial'));
+  issue.spare.forEach(f => add(f, '', ''));
+  for (const k of Object.keys(SPECIALS)) if (issue[k]) add(issue[k], '', SPECIALS[k]);
+  return [...all.values()];
+}
+function listPool(){
+  const all = pool(); $('poolBox').hidden = !all.length; $('poolToggle').textContent = poolOpen ? 'Hide all photos' : `Show all photos (${all.length})`; $('poolToggle').setAttribute('aria-expanded', poolOpen);
+  if (!poolOpen) return $('pool').replaceChildren();
+  const who = $('poolWho').value, names = [...new Set(all.map(e => e.who).filter(Boolean))];
+  $('poolWho').replaceChildren(new Option('Everybody', ''), ...names.map(n => new Option(n, n))); $('poolWho').value = names.includes(who) ? who : ''; $('poolWho').hidden = names.length < 2;
+  $('pool').replaceChildren(...all.filter(e => !$('poolWho').value || e.who === $('poolWho').value).flatMap(e => {
+    const img = h('img'), toggle = () => { picked = picked === e.f.data ? null : e.f.data; listPool(); }, b = button('', `${e.who}: ${e.caption || 'photo without caption'}`, toggle);
+    img.src = e.f.url; img.alt = ''; img.addEventListener('click', toggle); dragFrom(img, e.f);      // beside the button, not in it: browsers do not let things be dragged out of buttons
+    b.setAttribute('aria-expanded', picked === e.f.data); b.append(h('strong', '', e.who || ' '), h('span', '', e.caption || 'no caption'), h('em', e.places.length ? '' : 'free', e.places.join(', ') || 'not used'));
+    const box = h('li', 'pick' + (picked === e.f.data ? ' on' : ''), img, b); return picked === e.f.data ? [box, h('li', 'choices', choices(e))] : [box];
+  }));
+}
+function choices(e){
+  const copy = () => ({ ...e.f, who:e.who, caption:e.caption }), done = text => { picked = null; listSpecials(); listParts(); if (editing) listPhotos(); later(); listPool(); say(text); };
+  const special = Object.entries(SPECIALS).map(([k, name]) => button(name, `Use as ${name}`, () => { if (issue[k] && issue[k].data !== e.f.data && !confirm(`Replace the photo in "${name}"?`)) return; if (issue[k]) putAside(issue[k], { author:'' }); issue[k] = copy(); done(`Used as ${name}.`); }));
+  const to = h('select'); to.setAttribute('aria-label', 'Add to a contribution'); to.append(new Option('Add to a contribution…', ''), new Option('Editorial', 'e'), ...issue.parts.map((p, i) => new Option([oneLine(p.title) || COMMON, p.author].filter(Boolean).join(', '), i)));
+  to.addEventListener('change', () => { const p = to.value === 'e' ? issue.editorial : issue.parts[to.value]; if (!p) return; if (p.photos.some(f => f.data === e.f.data) || p.blocks.some(b => b.f && b.f.data === e.f.data)){ to.value = ''; return say('The photo is already there.'); } p.photos.push(copy()); done('Added. Press "Edit" there to place it in the text.'); });
+  return h('div', '', h('p', 'hint', `${e.f.w} × ${e.f.h} pixels. ${Math.max(e.f.w, e.f.h) < 2300 ? 'Good for the text, a little soft as a full page in print.' : 'Large enough for a full page.'}`), h('div', 'tools', ...special), to,
+    h('div', 'tools', button('Save photo on my computer', '', () => { const a = h('a'); a.href = e.f.url; a.download = `EGN_${safeName([e.who, e.caption].join(' ')) || 'photo'}.jpg`; a.hidden = true; document.body.append(a); a.click(); a.remove(); })));
+}
+on('poolToggle', 'click', () => { poolOpen = !poolOpen; listPool(); });
+on('poolWho', 'change', () => { picked = null; listPool(); });
 function listSpecials(){
   $('specials').replaceChildren(...Object.entries(SPECIALS).map(([key, name]) => {
     const f = issue[key], input = h('input'); input.type = 'file'; input.accept = 'image/*';
@@ -471,13 +508,13 @@ picker($('importFiles'), $('dropFiles'), async files => {
 });
 on('issueSave', 'click', guarded(async () => {
   const parts = []; for (const p of issue.parts) parts.push(packPart(p));
-  download({ format:'egn-issue', version:2, no:issue.no, date:issue.date, imprint:issue.imprint, birthdays:issue.birthdays, ...eachSpecial(issue, packPhoto), editorial: packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
+  download({ format:'egn-issue', version:2, no:issue.no, date:issue.date, imprint:issue.imprint, birthdays:issue.birthdays, ...eachSpecial(issue, packPhoto), spare: issue.spare.map(packPhoto), editorial: packPart(issue.editorial), parts }, `EGN-issue_${safeName(issue.no) || 'draft'}.json`);
 }));
 picker($('issueOpen'), null, async ([f]) => {
   if ((issue.parts.length || hasContent({ ...issue.editorial, title:'' })) && !confirm('Replace the current issue with this file?')) return;
   try {
-    const o = await readJson(f, 'egn-issue'), parts = [], special = {}; for (const k of Object.keys(SPECIALS)) special[k] = o[k] ? await unpackPhoto(o[k]) : null; for (const p of Array.isArray(o.parts) ? o.parts : []) parts.push(await unpackPart(p));
-    issue = { no:str(o.no, 40), date:str(o.date, 80), imprint:str(o.imprint, 2000), birthdays:str(o.birthdays, 2000), ...special, editorial: await unpackPart(o.editorial), parts }; show(); later(); say('Opened.');
+    const o = await readJson(f, 'egn-issue'), parts = [], special = {}, spare = []; for (const p of Array.isArray(o.spare) ? o.spare : []) spare.push(await unpackPhoto(p)); for (const k of Object.keys(SPECIALS)) special[k] = o[k] ? await unpackPhoto(o[k]) : null; for (const p of Array.isArray(o.parts) ? o.parts : []) parts.push(await unpackPart(p));
+    issue = { no:str(o.no, 40), date:str(o.date, 80), imprint:str(o.imprint, 2000), birthdays:str(o.birthdays, 2000), ...special, spare, editorial: await unpackPart(o.editorial), parts }; show(); later(); say('Opened.');
   } catch { say('That is not a readable working file.', true); }
 });
 on('issueClear', 'click', async () => { if (!confirm('Delete this issue from this browser? Contribution files you saved are not affected.')) return; clearTimeout(timer); issue = newIssue(); await store('readwrite', s => s.delete('issue')); show(); });
@@ -493,6 +530,6 @@ document.fonts.addEventListener('loadingdone', () => later());       // page bre
   await Promise.all(['400 1em "EGN Serif"', '700 1em "EGN Serif"', '900 1em "EGN Big"', '400 1em "EGN Sans"', '700 1em "EGN Sans"'].map(f => document.fonts.load(f, 'AaĀāΩЖ').catch(() => {})));
   const i = await store('readonly', s => s.get('issue'));
 
-  if (i) try { await freshen({ photos: Object.keys(SPECIALS).map(k => i[k]) }); for (const p of [i.editorial, ...i.parts]) await freshen(p); issue = { ...newIssue(), ...i, ...eachSpecial(i, withUrl), editorial: wake(i.editorial), parts: i.parts.map(wake) }; } catch { say('The last issue could not be read. Open your working file instead.', true); }
+  if (i) try { await freshen({ photos: Object.keys(SPECIALS).map(k => i[k]) }); for (const p of [i.editorial, ...i.parts]) await freshen(p); issue = { ...newIssue(), ...i, ...eachSpecial(i, withUrl), spare: (i.spare || []).map(withUrl), editorial: wake(i.editorial), parts: i.parts.map(wake) }; } catch { say('The last issue could not be read. Open your working file instead.', true); }
   show();
 })();
