@@ -280,7 +280,7 @@ function partSheets(p, opening){
 function acquisSheets(parts){
   const items = parts.flatMap(p => p.acquis.filter(a => a.title.trim() || a.text.trim()).flatMap(a => [
     { ref:a, make: () => h('h2', '', a.title.trim(), ...(p.author.trim() ? [h('span', 'from', p.author.trim())] : [])) },
-    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) }))])));
+    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) }))]));
   return items.length ? pour(items, 3, SECTIONS[1]) : [];
 }
 function issueSheets(){ return [...partSheets(issue.editorial, cover), ...issue.parts.flatMap(p => partSheets(p)), ...acquisSheets(issue.parts), back()]; }
