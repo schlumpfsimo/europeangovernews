@@ -6,10 +6,10 @@ h1{ font-size:clamp(70px,17vw,330px); line-height:.82; margin-left:-.03em; }
 .lead{ max-width:34em; margin:0 0 26px; font-size:clamp(18px,1.6vw,24px); line-height:1.4; } .start .lead{ margin:max(20px,2.4vw) 0; } .start .huge{ margin-top:max(26px,3vw); } .safe #clear{ margin-bottom:max(36px,4vw); }
 label{ display:block; font-size:18px; }
 .what{ font:900 24px/1.2 "EGN Big",Arial,sans-serif; letter-spacing:-.03em; } .opt{ margin-left:8px; color:#555; } .blue .opt{ color:#fff; }      /* the name of a field, and what belongs in it */
-input:not([type=file]),textarea{ display:block; width:100%; margin:4px 0 0; padding:12px 14px; border:3px solid currentColor; border-radius:0; background:#fff; color:#111; font:19px/1.5 "EGN Serif",Georgia,serif; }
+input:not([type=file]),textarea{ display:block; width:100%; margin:8px 0 0; padding:12px 14px; border:3px solid currentColor; border-radius:0; background:#fff; color:#111; font:19px/1.5 "EGN Serif",Georgia,serif; }
 .blue input:not([type=file]),.blue textarea{ border-color:#fff; } .yellow input,.yellow textarea,.start input,.white input,.white textarea{ border-color:var(--blue); }
 textarea{ resize:vertical; }
-.huge input:not([type=file]),.title input:not([type=file]){ padding:.08em .14em .12em; border-width:0 0 6px; background:none; color:inherit; font:900 clamp(34px,6vw,112px)/1.05 "EGN Big",Arial,sans-serif; letter-spacing:-.04em; }
+.huge input:not([type=file]),.title input:not([type=file]){ padding:0 0 .02em; border-width:0 0 6px; background:none; color:inherit; font:900 clamp(34px,6vw,112px)/1.28 "EGN Big",Arial,sans-serif; letter-spacing:-.04em; }
 .huge input::placeholder,.title input::placeholder{ color:inherit; opacity:.3; }
 :focus-visible{ outline:4px solid var(--star); outline-offset:3px; } .yellow :focus-visible,.start :focus-visible{ outline-color:#fff; } .white :focus-visible{ outline-color:var(--star); }
 .fields{ display:grid; gap:22px; } .two{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:22px 30px; align-items:start; }

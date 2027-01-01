@@ -99,10 +99,17 @@ const bare = p => ({ ...p, photos: p.photos.map(noUrl), blocks: p.blocks.map(b =
 const wake = p => p.blocks ? { ...newPart(), ...p, photos: p.photos.map(withUrl), blocks: p.blocks.map(b => b.t === 'img' ? { ...b, f: withUrl(b.f) } : b) }
   : fromOld({ ...newPart(), ...p, photos: p.photos.map(withUrl) });
 
+// a line that starts with * is a subtitle; several such lines in a row are a list and stay text
+function textBlocks(text){
+  const lines = text.replace(/\r\n?/g, '\n').split('\n'), star = l => /^\s*\*/.test(l || ''), gaps = /\n[ \t]*\n/.test(lines.join('\n').trim()), out = []; let rest = [];
+  const flush = () => { out.push(...paragraphs(rest.join('\n'), gaps).map(t => ({ t:'p', text:t }))); rest = []; };
+  lines.forEach((l, i) => { const m = l.match(/^\s*\*\s*([^*]{1,120}?)\s*\*?\s*$/); if (m && m[1] && !star(lines[i - 1]) && !star(lines[i + 1])){ flush(); out.push({ t:'h', text:m[1] }); } else rest.push(l); });
+  flush(); return out;
+}
 // pasted text: paragraphs are divided by empty lines, or else every line is one
-function paragraphs(text){
+function paragraphs(text, gapped){
   const t = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim(); if (!t) return [];
-  const gaps = /\n[ \t]*\n/.test(t);
+  const gaps = gapped ?? /\n[ \t]*\n/.test(t);
   return t.split(gaps ? /\n(?:[ \t]*\n)+/ : /\n/).map(x => {
     const lines = x.split('\n').map(l => l.trim());
     const wrapped = lines.length > 1 && lines.slice(0, -1).every(l => l.length >= 55 && l.length <= 80);   // broken by a mail program
