@@ -5,92 +5,80 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ffcc00">
   <!-- connect-src and form-action 'none': the browser refuses to send texts or photos anywhere -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-  <title>European Governews: contribute</title>
+  <title>European Governews: submit</title>
   <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="fonts/fonts.css">
-  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="form.css">
 </head>
-<body data-view="contribute">
+<body>
   <header class="top">
-    <a class="brand" href="../">European Governews</a>
+    <a class="motto" href="../">European Governews</a>
+    <img src="../brand/egn-stars-blue.svg" alt="">
+    <nav><a href="#report">Report</a> <a href="#pages">Full page</a> <a href="#lines">One-liners</a> <a href="#send">Send</a></nav>
   </header>
-  <noscript><p class="note">This page needs JavaScript.</p></noscript>
+  <noscript><p class="pad">This page needs JavaScript.</p></noscript>
 
   <main>
-    <div class="panel">
-      <section id="form">
-        <div class="formhead"><h1 id="formTitle">Make your pages</h1></div>
-        <label>Title <input id="fTitle" maxlength="300"></label>
-        <label>Subtitle <span class="opt">optional</span> <input id="fSubtitle" maxlength="500"></label>
-        <label>Author <input id="fAuthor" maxlength="200"></label>
-        <label>Text columns
-          <select id="fColumns"><option value="1">One</option><option value="2">Two</option><option value="3">Three</option></select>
-        </label>
+    <section class="pad start">
+      <h1>Submit</h1>
+      <p class="lead">Fill in what you have and leave out the rest. We do the layout. Everything is kept in this browser while you write.</p>
+      <label class="huge">Your name <input id="author" maxlength="200" autocomplete="name"></label>
+    </section>
 
-        <h2>Text</h2>
-        <div id="pasteBox">
-          <label>Paste your text here <textarea id="fPaste" rows="8"></textarea></label>
-          <button type="button" id="usePaste">Use this text</button>
-        </div>
-        <div id="story" class="story"></div>
-        <div class="row" id="storyTools" hidden>
-          <button type="button" id="undo">Undo</button>
-          <button type="button" id="clearText">Remove text</button>
-        </div>
+    <section class="pad white" id="report">
+      <p class="kicker">State of the Union</p>
+      <h2>Your report</h2>
+      <div id="reportFields"></div>
+    </section>
 
-        <h2>Photos</h2>
-        <div id="tray" class="tray">
-          <label class="drop">Add photos
-            <input type="file" id="fPhotos" accept="image/*" multiple>
-          </label>
-          <p class="hint">Drag a photo into the text, here or on the page itself, or press + in the text. Photos that stay here go on collage pages.</p>
-          <ol id="photos" class="photos"></ol>
-        </div>
-        <label>Photos per collage page
-          <select id="fPerPage"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select>
-        </label>
+    <section class="pad blue" id="pages">
+      <p class="kicker">Optional</p>
+      <h2>A full page</h2>
+      <p class="lead">It gets a page of its own. Choose one, or several.</p>
+      <div class="kinds" id="kinds"></div>
+      <div id="pageList"></div>
+    </section>
 
-        <div id="acquisBox">
-          <h2>Common Market</h2>
-          <p class="hint">Something for everyone? A book, a song, a recipe, an event, a question to the group. It appears with your name on a page shared by all.</p>
-          <ol id="acquis" class="acquis"></ol>
-          <button type="button" id="moreAcquis">Add another</button>
-        </div>
-      </section>
+    <section class="pad yellow" id="lines">
+      <p class="kicker">Common Market</p>
+      <h2>One-liners</h2>
+      <p class="lead">One line each, as many as you like. They appear with your name.</p>
+      <div id="answers"></div>
+    </section>
 
-      <section id="viewContribute">
-        <div class="row">
-          <button type="button" class="main" id="send">Send by email</button>
-          <button type="button" id="save">Save contribution file</button>
-          <label class="btn">Open contribution file <input type="file" id="open" accept=".json,.txt,application/json,text/plain"></label>
-          <button type="button" id="example">Show an example</button>
-          <button type="button" id="clear">Delete draft</button>
-        </div>
-        <p class="hint">On a phone, choose your mail app and the file is attached. On a computer, you save the file and attach it to an email yourself. <span id="size"></span></p>
-        <div id="handover" class="handover" hidden></div>
+    <section class="pad blue" id="send">
+      <p class="summary" id="summary"></p>
+      <button type="button" class="giant" id="sendNow">Send</button>
+      <p class="lead">On a phone, choose your mail app and the file is attached. On a computer, you save the file and attach it to an email yourself. <span id="size"></span></p>
+      <div id="handover" class="handover" hidden></div>
+      <div class="small">
+        <button type="button" id="save">Only save the file</button>
+        <label class="btn">Open a saved file <input type="file" id="open" accept=".json,.txt,application/json,text/plain"></label>
+        <button type="button" id="clear">Delete everything here</button>
+      </div>
+    </section>
 
-        <section class="safe">
-          <h2>Is this safe?</h2>
-          <p><strong>Yes, as safe as sending your text and photos by email, because that is what you are doing.</strong> This page only helps you arrange them first.</p>
-          <ul>
-            <li><strong>Nothing is uploaded.</strong> Your text and photos are handled inside your own browser. This site has no server that could receive them, and the page tells your browser to block any attempt to send them.</li>
-            <li><strong>You send the file yourself.</strong> Whoever can read your emails could read it, just like any other attachment. It is not encrypted.</li>
-            <li><strong>Photos lose their hidden data.</strong> Where and when a photo was taken and with which phone is removed from the file.</li>
-            <li><strong>Your draft stays in this browser</strong> until you press "Delete draft". Do that on a shared computer.</li>
-            <li><strong>Opening the page is like opening any website.</strong> The host, GitHub, can see that someone visited, but not what you write.</li>
-          </ul>
-          <p>To check for yourself: load the page, switch off your internet connection and carry on. Everything still works.</p>
-          <p>Please only use photos of people who agree to be in the paper.</p>
-        </section>
-      </section>
-      <p id="status" role="status"></p>
-    </div>
-
-    <div class="preview" id="preview" aria-label="Preview"></div>
+    <section class="pad white safe">
+      <h2>Is this safe?</h2>
+      <p class="lead"><strong>Yes, as safe as sending your text and photos by email, because that is what you are doing.</strong> This page only puts them in order first.</p>
+      <ul>
+        <li><strong>Nothing is uploaded.</strong> Your text and photos stay inside your own browser. This site has no server that could receive them, and the page tells your browser to block any attempt to send them.</li>
+        <li><strong>You send the file yourself.</strong> Whoever can read your emails could read it, just like any other attachment. It is not encrypted.</li>
+        <li><strong>Photos lose their hidden data.</strong> Where and when a photo was taken and with which phone is removed from the file.</li>
+        <li><strong>Your draft stays in this browser</strong> until you press "Delete everything here". Do that on a shared computer.</li>
+        <li><strong>Opening the page is like opening any website.</strong> The host, GitHub, can see that someone visited, but not what you write.</li>
+      </ul>
+      <p>To check for yourself: load the page, switch off your internet connection and carry on. Everything still works.</p>
+      <p>Please only use photos of people who agree to be in the paper.</p>
+    </section>
   </main>
-  <div id="measure" aria-hidden="true"></div>
-  <script src="layout.js"></script>
+  <p id="status" role="status"></p>
+  <script src="common.js"></script>
+  <script src="prompts.js"></script>
+  <script src="form.js"></script>
 </body>
 </html>

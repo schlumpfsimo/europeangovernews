@@ -1,132 +1,18 @@
 'use strict';
-// Used by index.html (contributors) and editors.html (editors; not linked from anywhere).
-// Everything here runs in the browser. Nothing is sent: see the Content-Security-Policy in both pages.
-const $ = id => document.getElementById(id);
-const on = (id, type, fn) => $(id)?.addEventListener(type, fn);   // each page has only some of the controls
-const MAX_SIDE = 1800, PRINT_SIDE = 3508,  QUALITY = .82, MAIL_LIMIT = 18e6;
-
-function h(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
-let sayTimer;
-function say(text, bad){ clearTimeout(sayTimer); $('status').textContent = text; $('status').classList.toggle('bad', !!bad); if (!text.endsWith('…')) sayTimer = setTimeout(() => { $('status').textContent = ''; }, bad ? 12000 : 6000); }
-
-// ---------------------------------------------------------------- data
-// photo:  { data: JPEG as a data URL, url, w, h, caption }
-// block:  { t:'p' | 'h', text }  or  { t:'img', f: photo, size: columns it spans }
-// photos: the ones not placed in the text; they go on collage pages
-// acquis: short things to share, collected from everyone on common pages
-const SECTIONS = ['State of the Union', 'Recipe', 'Film', 'Travel', 'Book', 'Music'];   // all but the first are extras: blue pages
-const COMMON = 'Common Market';                        // the shared page with one-liners
-const isExtra = p => p.section !== SECTIONS[0];
-const newPart = () => ({ section:SECTIONS[0], title:'', subtitle:'', author:'', titleSize:100, titleSpace:0, side:'', blocks:[], columns:2, perPage:4, photos:[], acquis:[] });
-const SPECIALS = { coverPhoto:'Cover photo', pagePhoto:'Full-page photo', grolschPhoto:'Grolsch of the month', musicPhoto:'United in Music', statPhoto:'quarterly', backPhoto:'ADVERTISMENT' };
-const eachSpecial = (o, fn) => Object.fromEntries(Object.keys(SPECIALS).map(k => [k, o[k] ? fn(o[k]) : null]));
-const newIssue = () => ({ no:'', date:'', imprint:'', birthdays:'', ...eachSpecial({}), editorial:{ ...newPart(), title:'Editorial' }, parts:[] });
-let draft = newPart(), issue = newIssue();
-const view = document.body.dataset.view;              // 'contribute' or 'editor'
-let editing = null;                                   // the part open on the editor page
-const current = () => view === 'contribute' ? draft : editing;
-
-const toBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-const packPhoto = f => f && { caption:f.caption, data:f.data };
-function packPart(p){
-  const photos = [], blocks = [];
-  for (const f of p.photos) photos.push(packPhoto(f));
-  for (const b of p.blocks) blocks.push(b.t === 'img' ? { t:'img', size:b.size, photo: packPhoto(b.f) } : { t:b.t, text:b.text });
-  return { section:p.section, title:p.title, subtitle:p.subtitle, author:p.author, titleSize:p.titleSize, titleSpace:p.titleSpace, side:p.side, columns:p.columns, perPage:p.perPage, blocks, photos, acquis: p.acquis.filter(a => a.title.trim() || a.text.trim()) };
-}
-// files come from other people: accept only what we know, as plain text and JPEG data
-const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
-const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
-async function unpackPart(o){
-  if (!o || typeof o !== 'object') throw new Error('not a contribution');
-  const list = v => Array.isArray(v) ? v.slice(0, 5000) : [];
-  const p = { ...newPart(), section:SECTIONS.includes(o.section) ? o.section : SECTIONS[0], title:str(o.title, 300), subtitle:str(o.subtitle, 500), author:str(o.author, 200), titleSize:int(o.titleSize, 40, 200, 100), titleSpace:int(o.titleSpace, -10, 20, 0), side:str(o.side, 5000), columns:int(o.columns, 1, 3, 2), perPage:int(o.perPage, 1, 9, 4) };
-  for (const a of list(o.acquis)) if (a) p.acquis.push({ title:str(a.title, 300), text:str(a.text, 1e5) });
-  if (!Array.isArray(o.blocks)){                       // first version of the format
-    const old = []; for (const f of list(o.photos)) old.push({ ...await unpackPhoto(f), place:f.place, after:int(f.after, 0, 99999, 0) });
-    return fromOld({ ...p, text:str(o.text, 2e6), photos:old });
-  }
-  for (const f of list(o.photos)) p.photos.push(await unpackPhoto(f));
-  for (const b of list(o.blocks)) if (b && b.t === 'img') p.blocks.push({ t:'img', f: await unpackPhoto(b.photo), size:int(b.size, 1, 3, 1) });
-    else if (b) p.blocks.push({ t:b.t === 'h' ? 'h' : 'p', text:str(b.text, 2e5) });
-  return p;
-}
-// the first version kept one long text, with # for subtitles, and a paragraph number for each photo
-function fromOld({ text, photos, ...p }){
-  const t = text.replace(/\r/g, '').split(/\n[ \t]*\n+/).flatMap(b => b.split(/\n(?=#)|(?<=^#[^\n]*)\n/m)).map(x => x.trim()).filter(Boolean), blocks = [];
-  const bare = ({ place, after, ...f }) => f;
-  for (let i = 0; i <= t.length; i++){
-    for (const f of photos) if (f.place === 'text' && Math.min(f.after, t.length) === i) blocks.push({ t:'img', f:bare(f), size:1 });
-    if (i < t.length) blocks.push(/^#+\s/.test(t[i]) ? { t:'h', text:t[i].replace(/^#+\s+/, '') } : { t:'p', text:t[i] });
-  }
-  return { ...p, blocks, photos: photos.filter(f => f.place !== 'text').map(bare) };
-}
-async function unpackPhoto(f){
-    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(f && f.data);
-    if (!m) throw new Error('unreadable photo');
-    const blob = toBlob(m[0]);
-    const bmp = await createImageBitmap(blob);        // also proves that it really is a picture
-    const out = photo(m[0], bmp.width, bmp.height, str(f.caption, 1000));
-    bmp.close();
-    return out;
-}
-function photo(data, w, h, caption = ''){ return { data, url: URL.createObjectURL(toBlob(data)), w, h, caption }; }
-
-const JPEG = 'data:image/jpeg;base64,', toBlob = data => new Blob([Uint8Array.from(atob(data.slice(JPEG.length)), c => c.charCodeAt(0))], { type:'image/jpeg' });
-// not toBlob: the browser may drop a canvas, and with it the photo, before toBlob answers
-function toJpeg(canvas, quality){
-  const d = canvas.toDataURL('image/jpeg', quality); if (!d.startsWith(JPEG)) throw new Error('unreadable');
-  return d;
-}
-
-// redrawing a photo keeps only its pixels: place, time and camera details are gone
-async function readPhoto(file, side = MAX_SIDE){
-  const bmp = await createImageBitmap(file, { imageOrientation:'from-image' });
-  const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
-  return photo(toJpeg(c, QUALITY), c.width, c.height);
-}
-
-// ---------------------------------------------------------------- draft kept in this browser
-const db = new Promise(ok => { try { const r = indexedDB.open('egn-layout', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
-async function store(mode, fn){
-  const d = await db; if (!d) return;
-  return new Promise(ok => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => { say('The draft could not be kept in this browser. Save it as a file.', true); ok(); }; });
-}
-const noUrl = f => { if (!f) return null; const { url, ...rest } = f; return rest; };
-const withUrl = f => f ? { ...f, url: URL.createObjectURL(toBlob(f.data)) } : null;
-// drafts from before kept photos as blobs
-async function freshen(p){ for (const f of [...p.photos, ...(p.blocks || []).map(b => b.f)]) if (f && !f.data) f.data = await toBase64(f.blob), delete f.blob; return p; }
-const bare = p => ({ ...p, photos: p.photos.map(noUrl), blocks: p.blocks.map(b => b.t === 'img' ? { ...b, f: noUrl(b.f) } : b) });
-const keep = () => view === 'contribute'
-  ? store('readwrite', s => s.put(bare(draft), 'draft'))
-  : store('readwrite', s => s.put({ ...issue, ...eachSpecial(issue, noUrl), editorial: bare(issue.editorial), parts: issue.parts.map(bare) }, 'issue'));
-const wake = p => p.blocks ? { ...newPart(), ...p, photos: p.photos.map(withUrl), blocks: p.blocks.map(b => b.t === 'img' ? { ...b, f: withUrl(b.f) } : b) }
-  : fromOld({ ...newPart(), ...p, photos: p.photos.map(withUrl) });
+// The editors' tool: lays out an issue from contribution files. common.js is loaded first.
+let issue = newIssue(), editing = null;               // editing: the part that is open
+const current = () => editing;
+const keep = () => store('readwrite', s => s.put({ ...issue, ...eachSpecial(issue, noUrl), editorial: bare(issue.editorial), parts: issue.parts.map(bare) }, 'issue'));
 
 // ---------------------------------------------------------------- paper
-// pasted text: paragraphs are divided by empty lines, or else every line is one
-function paragraphs(text){
-  const t = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim(); if (!t) return [];
-  const gaps = /\n[ \t]*\n/.test(t);
-  return t.split(gaps ? /\n(?:[ \t]*\n)+/ : /\n/).map(x => {
-    const lines = x.split('\n').map(l => l.trim());
-    const wrapped = lines.length > 1 && lines.slice(0, -1).every(l => l.length >= 55 && l.length <= 80);   // broken by a mail program
-    return lines.join(wrapped ? ' ' : '\n').trim();
-  }).filter(Boolean);
-}
-
 const NS = 'http://www.w3.org/2000/svg';
 function svg(cls, box, shapes){
   const e = document.createElementNS(NS, 'svg'); e.setAttribute('viewBox', box); e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true');
   for (const [points, x, y] of shapes){ const p = document.createElementNS(NS, 'polygon'); p.setAttribute('points', points); p.setAttribute('transform', `translate(${x} ${y})`); p.setAttribute('fill', '#ffcc00'); e.append(p); }
   return e;
 }
-const ADDRESS = ['everythingnothingistitute', 'gmail.com'].join('@');
+
 const MOTTO = 'in distantia concordia';
-const inIssue = t => view === 'editor' ? t : '';
 // the twelve stars from the logo, for the header; the same drawing as brand/egn-stars-blue.svg
 const STARS = 'M554.8 48 557 68 583.2 63.7 557 84.2 554.7 106.2 536.3 98.9 508.7 116.9 523.5 91.9 508.7 80.9 536.3 72.8ZM113.4 149.8 115.6 169.7 141.8 165.5 115.6 185.9 113.3 208 94.9 200.7 67.3 218.6 82.1 193.6 67.4 182.6 94.9 174.5ZM460.8 36 462.7 53.2 485.3 49.5 462.7 67.1 460.7 86.1 444.9 79.9 421.1 95.3 433.8 73.8 421.2 64.3 444.9 57.3ZM187.3 99.1 189.2 116.2 211.7 112.6 189.2 130.2 187.2 149.2 171.3 142.9 147.6 158.3 160.3 136.8 147.7 127.4 171.4 120.4ZM366.1 45 367.9 61.1 389 57.6 367.8 74.2 366 92 351.1 86.1 328.8 100.6 340.8 80.4 328.9 71.5 351.1 64.9ZM274.3 66.1 276.1 82.2 297.3 78.8 276.1 95.3 274.3 113.1 259.4 107.2 237.1 121.7 249.1 101.6 237.1 92.7 259.4 86.1ZM575.9 113.8 578.7 139.5 612.5 134 578.7 160.4 575.7 188.9 551.9 179.5 539.8 187.3 542.6 186.9 505.1 216.2 501.8 247.7 475.5 237.3 436 262.9 457.2 227.2 452.8 223.9 418.2 251 414.8 283.8 387.4 272.9 346.5 299.5 368.5 262.5 353.3 251.2 326.5 272.2 323 304.9 295.7 294.1 254.8 320.6 276.8 283.6 254.9 267.3 295.8 255.3 323.2 218.6 326.5 248.2 356.4 243.3 387.5 234.1 414.9 197.5 418.2 227 450 221.8 436.1 211.5 475.6 199.8 502 164.5 505.2 193 523.8 190 535.5 170.4 516.4 156.2 552 145.7ZM228.5 227.6 231.6 256.1 269 250 231.6 279.2 228.3 310.8 202 300.3 162.5 325.9 183.7 290.3 162.6 274.5 202 262.9ZM134.5 215.6 137.3 241.3 171.1 235.8 137.3 262.2 134.3 290.6 110.6 281.2 75 304.4 94.1 272.1 75 257.9 110.6 247.4Z';
 function logo(){
@@ -135,7 +21,7 @@ function logo(){
 }
 const art = (name, cls, alt) => { const i = h('img', cls); i.src = `../brand/${name}.svg`; i.alt = alt; return i; };
 for (const n of ['egn-cover', 'egn-logo', 'egn-logo-on-blue']) new Image().src = `../brand/${n}.svg`;      // fetched now, for working offline
-const meta = (label = '') => h('div', 'meta', h('span', 'sec', label), logo(), h('span', '', inIssue([issue.no && 'Issue ' + issue.no, issue.date].filter(Boolean).join(', '))));
+const meta = (label = '') => h('div', 'meta', h('span', 'sec', label), logo(), h('span', '', ([issue.no && 'Issue ' + issue.no, issue.date].filter(Boolean).join(', '))));
 const foot = () => h('div', 'foot', h('span', '', 'European Governews', h('i', '', MOTTO)), h('span', 'no'), h('span', 'next'));
 function preamble(){
   return h('div', 'pre', ...[['RESOLVED', ' to uphold the bonds of friendship that overcome all frontiers,'], ['DETERMINED', ' to preserve the ties forged through tears, laughter, and Grolsch,'], ['IN VIEW', ' of further steps to be taken in order to advance Friendship integration,'], ['HAVE DECIDED', ' to establish European Governews and to this end are publishing a common paper.']].map(([a, b]) => h('p', '', h('strong', '', a), b)));
@@ -184,7 +70,7 @@ const oneLine = t => t.trim().replace(/\s+/g, ' ');
 function lead(f){ const img = h('img'); img.src = f.url; img.alt = f.caption; const fig = h('figure', 'lead', img); if (f.caption) fig.append(h('figcaption', '', f.caption)); return fig; }
 const masthead = (text, options) => { const e = big(text, options); e.classList.add('mast'); return e; };
 function cover(){                                      // with a cover photo the stars move to the corner
-  const f = issue.coverPhoto, tiny = h('div', 'tiny', h('p', '', inIssue(issue.no && 'Issue ' + issue.no)), h('p', '', issue.date), h('p', '', MOTTO));
+  const f = issue.coverPhoto, tiny = h('div', 'tiny', h('p', '', (issue.no && 'Issue ' + issue.no)), h('p', '', issue.date), h('p', '', MOTTO));
   const s = h('div', 'sheet cover' + (f ? ' photo' : ''), ...(f ? [logo(), masthead('European\nGovernews', { max:110 }), lead(f)] : [art('egn-cover', 'art', 'European Governews')]), tiny);
   $('measure').append(s); return s;
 }
@@ -350,14 +236,22 @@ function partSheets(p){
   return sheets;
 }
 const titled = (text, f, width) => [{ make: () => { const w = Math.min(width, 110 * f.w / f.h), e = figure(f, w); e.style.width = w + 'mm'; return h('div', 'unit', h('h2', '', text), e); } }];   // heading and photo never part
-function acquisSheets(parts){
-  const whole = view === 'editor', colW = (182 - 12) / 3;
-  const items = parts.flatMap(p => p.acquis.filter(a => a.title.trim() || a.text.trim()).flatMap(a => [
-    { ref:a, make: () => h('h2', '', a.title.trim(), ...(p.author.trim() ? [h('span', 'from', 'by ' + p.author.trim())] : [])) },
-    ...paragraphs(a.text).map(t => ({ ref:a, make: rest => h('p', '', rest ?? t) }))]));
-  if (whole && issue.musicPhoto) items.push(...titled('United in Music', issue.musicPhoto, colW), { make: rest => h('p', '', rest ?? 'Keep adding to the Playlist!') });
-  if (whole && issue.birthdays.trim()) items.push({ make: () => h('h2', '', 'Birthdays coming up') }, { make: rest => h('p', '', rest ?? issue.birthdays.trim()) });
-  if (whole && issue.statPhoto) items.push(...titled('quarterly', issue.statPhoto, colW));
+function acquisSheets(parts){                          // answers to the same prompt stand together under it
+  const colW = (182 - 12) / 3, groups = new Map(), items = [];
+  for (const p of parts) for (const a of p.acquis) if (a.title.trim() || a.text.trim()){
+    const k = a.title.trim().toLowerCase(); if (!groups.has(k)) groups.set(k, { title:a.title.trim(), all:[] }); groups.get(k).all.push([a, p.author.trim()]);
+  }
+  for (const { title, all } of groups.values()){
+    if (title) items.push({ ref:all[0][0], make: () => h('h2', '', title) });
+    for (const [a, who] of all){
+      const t = paragraphs(a.text), by = who ? [h('span', 'from', 'by ' + who)] : [];
+      if (a.text.length < 600) items.push({ ref:a, make: () => h('div', 'answer', ...t.map(x => h('p', '', x)), ...(who ? [h('span', 'from', 'by ' + who)] : [])) });
+      else items.push(...t.map(x => ({ ref:a, make: rest => h('p', '', rest ?? x) })), ...(by.length ? [{ ref:a, make: () => h('div', 'from', 'by ' + who) }] : []));
+    }
+  }
+  if (issue.musicPhoto) items.push(...titled('United in Music', issue.musicPhoto, colW), { make: rest => h('p', '', rest ?? 'Keep adding to the Playlist!') });
+  if (issue.birthdays.trim()) items.push({ make: () => h('h2', '', 'Birthdays coming up') }, { make: rest => h('p', '', rest ?? issue.birthdays.trim()) });
+  if (issue.statPhoto) items.push(...titled('quarterly', issue.statPhoto, colW));
   return items.length ? pour(items, 3, COMMON, h('div', 'head', big(COMMON))) : [];
 }
 function issueSheets(){
@@ -369,31 +263,25 @@ function issueSheets(){
 }
 function render(){
   $('measure').replaceChildren();
-  const sheets = view === 'contribute' ? [...partSheets(draft), ...acquisSheets([draft])] : issueSheets();
+  const sheets = issueSheets();
   sheets.forEach((s, i) => { const no = s.querySelector('.no'); if (no) no.textContent = String(i + 1); });
   const box = $('preview'), top = box.scrollTop;
   box.replaceChildren(...sheets.map(s => h('div', 'wrap', s)));
   fitPreview(); box.scrollTop = top; $('measure').replaceChildren();
 }
 function fitPreview(){ const w = $('preview').clientWidth - 44; document.documentElement.style.setProperty('--s', Math.min(1, w / (210 * 96 / 25.4))); }
-let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { render(); keep(); showSize(); }, view === 'editor' ? 500 : 250); };
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { render(); keep(); }, 400); };
 const now = () => { clearTimeout(timer); render(); };
-function showSize(){
-  if (view === 'editor') return;
-  const b = [...draft.photos, ...draft.blocks.filter(x => x.f).map(x => x.f)].reduce((a, f) => a + f.data.length, 0);
-  $('size').textContent = b > MAIL_LIMIT ? `It is now about ${Math.round(b / 1e6)} MB, which may be too large for email. Remove some photos or split it into two files.` : b > 1e5 ? `It is now about ${(b / 1e6).toFixed(1)} MB.` : '';
-}
-
 // ---------------------------------------------------------------- forms
 const FIELDS = { fSection:'section', fTitle:'title', fSubtitle:'subtitle', fAuthor:'author', fSide:'side', fColumns:'columns', fPerPage:'perPage' };
 for (const [id, key] of Object.entries(FIELDS)) on(id, 'input', () => {
   const p = current(); if (!p) return;
   p[key] = key === 'columns' || key === 'perPage' ? +$(id).value : $(id).value;
   if (key === 'section') $('sideBox').hidden = !isExtra(p);
-  if (view === 'editor') listParts(); if (key === 'columns') listStory(); later();
+  listParts(); if (key === 'columns') listStory(); later();
 });
-function button(text, label, fn, off){ const b = h('button', '', text); b.type = 'button'; b.disabled = !!off; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; }
-const move = (a, i, d) => { const [x] = a.splice(i, 1); a.splice(i + d, 0, x); };
+
+
 // ---- the story: paragraphs, subtitles and photos, with a gap before, between and after them
 let undo = [], drag = null, openGap = -1;             // drag: the photo being dragged
 function change(fn){                                   // every step that can be undone goes through here
@@ -516,8 +404,8 @@ $('preview').addEventListener('dragleave', e => { if (!$('preview').contains(e.r
 $('preview').addEventListener('drop', e => {
   if (!carries(e)) return; e.preventDefault(); e.stopPropagation();
   const p = current(), t = spot(e), files = [...e.dataTransfer.files], f = drag; mark(null); if (!p) return;
-  if (!t && view === 'editor') return say('Press "Edit" on the contribution first, then drop the photo into its text.', true);
-  const at = t ? p.blocks.indexOf(t.ref) + (t.after ? 1 : 0) : p.blocks.length;
+  if (!t) return say('Press "Edit" on the contribution first, then drop the photo into its text.', true);
+  const at = p.blocks.indexOf(t.ref) + (t.after ? 1 : 0);
   if (f) placePhoto(f, at); else addFiles(files, at);
 });
 
@@ -535,7 +423,7 @@ function listAcquis(){
 on('moreAcquis', 'click', () => { current()?.acquis.push({ title:'', text:'' }); listAcquis(); });
 function fill(){ const p = current(); $('form').hidden = !p; if (!p) return; for (const [id, key] of Object.entries(FIELDS)) if ($(id)) $(id).value = p[key]; openGap = -1; listStory(); listPhotos(); listAcquis(); showTitleSet(); if ($('sideBox')) $('sideBox').hidden = !isExtra(p); }
 function listParts(){
-  const row = (p, name, tools) => { const li = h('li', p === editing ? 'on' : '', h('strong', '', oneLine(p.title) || 'Untitled'), h('span', 'opt', name), h('div', 'tools', button('Edit', `Edit ${p.title}`, () => edit(p)), ...tools)); return li; };
+  const row = (p, name, tools) => { const li = h('li', p === editing ? 'on' : '', h('strong', '', oneLine(p.title) || (p.blocks.length || p.photos.length ? 'Untitled' : COMMON)), h('span', 'opt', [isExtra(p) && p.section, name].filter(Boolean).join(', ')), h('div', 'tools', button('Edit', `Edit ${p.title}`, () => edit(p)), ...tools)); return li; };
   const redo = () => { listParts(); later(); };
   $('parts').replaceChildren(row(issue.editorial, issue.editorial.author || 'by the editors', []), ...issue.parts.map((p, i) => row(p, p.author, [
     button('↑', `Move ${p.title} up`, () => { move(issue.parts, i, -1); redo(); }, !i), button('↓', `Move ${p.title} down`, () => { move(issue.parts, i, 1); redo(); }, i === issue.parts.length - 1),
@@ -545,8 +433,8 @@ function edit(p){ editing = p; $('formTitle').textContent = p === issue.editoria
   const box = $('preview'), at = [...box.querySelectorAll('.sheet')].find(s => s.source === p); if (at) box.scrollTop += at.getBoundingClientRect().top - box.getBoundingClientRect().top - 16; }
 function show(){
   clearTimeout(timer); editing = null; say('');
-  if (view === 'editor'){ $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; $('issueBirthdays').value = issue.birthdays; listSpecials(); listParts(); }
-  fill(); render(); showSize();
+  { $('issueNo').value = issue.no; $('issueDate').value = issue.date; $('issueImprint').value = issue.imprint; $('issueBirthdays').value = issue.birthdays; listSpecials(); listParts(); }
+  fill(); render();
 }
 function setTitle(key, step, low, high){ const p = current(); if (!p) return; p[key] = Math.min(high, Math.max(low, p[key] + step)); showTitleSet(); later(); }
 function showTitleSet(){ const p = current(); if (!p || !$('titleSet')) return; $('sizeNow').textContent = p.titleSize + ' %'; $('spaceNow').textContent = (p.titleSpace > 0 ? '+' : '') + p.titleSpace; }
@@ -573,74 +461,12 @@ function listSpecials(){
 }
 
 // ---------------------------------------------------------------- files
-function picker(input, drop, fn){
-  if (!input) return;
-  input.addEventListener('change', async () => { const files = [...input.files]; input.value = ''; if (files.length) await fn(files); });
-  if (!drop) return;
-  for (const t of ['dragenter', 'dragover']) drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); });
-  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); fn([...e.dataTransfer.files]); });
-}
-for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault());   // a missed drop must not leave the page
-function download(obj, name){
-  const a = h('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type:'application/json' })); a.download = name; a.hidden = true; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-const safeName = s => s.normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50);
-const readJson = async (file, kind) => { const o = JSON.parse(await file.text()); if (!o || o.format !== kind) throw new Error('wrong kind of file'); return o; };
 const hasContent = p => !!(p.title || p.blocks.length || p.photos.length || p.acquis.some(a => a.title || a.text));
 
 picker($('fPhotos'), null, files => addFiles(files));
-function complete(){
-  const only = !draft.blocks.length && !draft.photos.length && draft.acquis.some(a => a.title.trim() || a.text.trim());
-  const missing = [!draft.title.trim() && !only && 'fTitle', !draft.author.trim() && 'fAuthor'].filter(Boolean);
-  for (const id of ['fTitle', 'fAuthor']) $(id).classList.toggle('missing', missing.includes(id));
-  if (!missing.length) return true;
-  say(`Please fill in the ${missing.map(id => id === 'fTitle' ? 'title' : 'author').join(' and the ')} first.`, true);
-  $(missing[0]).focus(); return false;
-}
-const draftName = () => `EGN_${safeName(draft.author)}_${safeName(draft.title) || 'Common-Market'}`;
-const packDraft = () => ({ format:'egn-contribution', version:2, ...packPart(draft) });
-// Phones can hand a file to the mail app. Elsewhere a website cannot attach files: save it, then offer ways to write the email.
-let fileUrl = null;
-function link(text, href, cls){ const a = h('a', cls || 'btn', text); a.href = href; return a; }
-function handOver(){                            // real links stay on the page, in case the browser blocks the automatic download
-  const name = draftName() + '.json', subject = `European Governews: ${draft.title || COMMON} (${draft.author})`, text = `Attached: ${name}`, q = encodeURIComponent;
-  if (fileUrl) URL.revokeObjectURL(fileUrl);
-  fileUrl = URL.createObjectURL(new Blob([JSON.stringify(packDraft())], { type:'application/json' }));
-  const file = link('Save the file again', fileUrl); file.download = name;
-  const gmail = link('Write in Gmail', `https://mail.google.com/mail/?view=cm&fs=1&to=${q(ADDRESS)}&su=${q(subject)}&body=${q(text)}`); gmail.target = '_blank'; gmail.rel = 'noopener noreferrer';
-  const copy = button('Copy address', '', async () => { try { await navigator.clipboard.writeText(ADDRESS); copy.textContent = 'Copied'; } catch { getSelection().selectAllChildren($('mailTo')); } }), to = h('strong', '', ADDRESS); to.id = 'mailTo';
-  $('handover').replaceChildren(h('ol', '',
-    h('li', '', h('p', '', 'The file ', h('strong', '', name), ' is in your downloads.'), h('div', 'tools', file)),
-    h('li', '', h('p', '', 'Write an email to ', to, ' and attach the file.'), h('div', 'tools', link('Write in my mail program', `mailto:${ADDRESS}?subject=${q(subject)}&body=${q(text)}`), gmail, copy))));
-  $('handover').hidden = false; file.click();
-  say(''); $('handover').scrollIntoView({ block:'nearest' });
-}
-const guarded = fn => async () => { try { await fn(); } catch (e){ say(`That did not work: ${e.message}`, true); } };
-on('send', 'click', guarded(async () => {
-  if (!complete()) return;
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare){
-    const data = JSON.stringify(packDraft());
-    const file = [['.json', 'application/json'], ['.txt', 'text/plain']].map(([end, type]) => new File([data], draftName() + end, { type })).find(f => navigator.canShare({ files:[f] }));
-    if (file) try {
-      await navigator.share({ files:[file], title:`European Governews: ${draft.title} (${draft.author})`, text:`For ${ADDRESS}` });
-      return say(`If you chose your mail app, check that it goes to ${ADDRESS}.`);
-    } catch (e){
-      if (e.name === 'AbortError') return say('Not sent.');
-    }
-  }
-  handOver();
-}));
-on('save', 'click', guarded(() => { if (complete()) handOver(); }));
-picker($('open'), null, async ([f]) => {
-  if (hasContent(draft) && !confirm('Replace your current draft with this file?')) return;
-  try { draft = await unpackPart(await readJson(f, 'egn-contribution')); fill(); later(); say('Opened.'); } catch { say('That is not a readable contribution file.', true); }
-});
-on('clear', 'click', async () => { if (!confirm('Delete your draft from this browser?')) return; clearTimeout(timer); draft = newPart(); await store('readwrite', s => s.delete('draft')); fill(); now(); showSize(); say('Draft deleted.'); });
 picker($('importFiles'), $('dropFiles'), async files => {
   const bad = []; let n = 0; say('Reading files…');
-  for (const f of files) try { issue.parts.push(await unpackPart(await readJson(f, 'egn-contribution'))); n++; } catch { bad.push(f.name); }
+  for (const f of files) try { issue.parts.push(...await unpackFile(await readJson(f, 'egn-contribution'))); n++; } catch { bad.push(f.name); }
   listParts(); later(); say(`${n} added.` + (bad.length ? ` Not readable: ${bad.join(', ')}` : ''), bad.length);
 });
 on('issueSave', 'click', guarded(async () => {
@@ -660,26 +486,13 @@ on('issuePdf', 'click', async () => {
   const t = document.title; document.title = 'European-Governews_' + (safeName(issue.no) || 'draft'); print(); document.title = t;
 });
 
-// invented example, pictures drawn on the spot
-on('example', 'click', () => {
-  if (hasContent(draft) && !confirm('Replace your current draft with the example?')) return;
-  const pic = (w, hh, a, b) => { const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, w, hh); g.fillStyle = b; g.beginPath(); g.moveTo(0, hh); g.lineTo(w * .35, hh * .35); g.lineTo(w * .6, hh * .7); g.lineTo(w * .8, hh * .5); g.lineTo(w, hh); g.fill(); g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(w * .75, hh * .22, Math.min(w, hh) * .09, 0, 7); g.fill(); return photo(toJpeg(c, .85), w, hh); };
-  const s = 'This is an invented example. It shows how your text flows through the columns and on to the next page when there is more of it. ', f = [pic(1200, 800, '#9fc2ff', '#1f4fb8'), pic(800, 1100, '#cfe3ff', '#3a5c26'), pic(1200, 800, '#f2d47e', '#9c4829'), pic(1000, 1000, '#78d1c6', '#1a5a94'), pic(1400, 800, '#e2f4ec', '#4e7830'), pic(1200, 900, '#f4c7a9', '#665d55')];
-  ['The view from the train', 'First hill', 'Evening', 'The harbour, before the boats came back', 'Second hill', 'Last day'].forEach((t, i) => { f[i].caption = t; });
-  const t = n => ({ t:'p', text:s.repeat(n).trim() });
-  undo = []; draft = { ...newPart(), title:'A week by the sea', subtitle:'Notes from an invented holiday', author:'Example Person',
-    blocks:[t(3), { t:'img', f:f[0], size:1 }, t(4), { t:'h', text:'The second day' }, t(5), { t:'img', f:f[4], size:2 }, t(3), { t:'h', text:'The way back' }, t(4)], photos:[f[1], f[2], f[3], f[5]],
-    acquis:[{ title:'A song for long train journeys', text:'Invented, but you would like it.' }] };
-fill(); later();
-});
-
 // ---------------------------------------------------------------- start
 addEventListener('resize', fitPreview);
 document.fonts.addEventListener('loadingdone', () => later());       // page breaks depend on the real fonts
 (async () => {
   await Promise.all(['400 1em "EGN Serif"', '700 1em "EGN Serif"', '900 1em "EGN Big"', '400 1em "EGN Sans"', '700 1em "EGN Sans"'].map(f => document.fonts.load(f, 'AaĀāΩЖ').catch(() => {})));
-  const d = await store('readonly', s => s.get('draft')), i = await store('readonly', s => s.get('issue'));
-  if (d) try { draft = wake(await freshen(d)); } catch { say('Your last draft could not be read.', true); }
+  const i = await store('readonly', s => s.get('issue'));
+
   if (i) try { await freshen({ photos: Object.keys(SPECIALS).map(k => i[k]) }); for (const p of [i.editorial, ...i.parts]) await freshen(p); issue = { ...newIssue(), ...i, ...eachSpecial(i, withUrl), editorial: wake(i.editorial), parts: i.parts.map(wake) }; } catch { say('The last issue could not be read. Open your working file instead.', true); }
   show();
 })();
